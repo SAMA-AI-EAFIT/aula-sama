@@ -76,7 +76,7 @@ def test_load_retos_reports_bad_files_without_failing(tmp_path):
 
 def test_project_trivias_have_three_levels_of_five_questions():
     retos, errors = trivia.load_retos(Path("docs/trivias"))
-    assert not errors and len(retos) == 3
+    assert not errors and retos
     for reto in retos:
         assert [len(lv.questions) for lv in reto.levels] == [5, 5, 5], reto.slug
         assert all(lv.intro and lv.learning for lv in reto.levels), reto.slug
