@@ -33,6 +33,7 @@ dev = ["pytest>=8"]
 
 [project.scripts]
 aula-sama-ingest = "aula_sama.ingestion.cli:main"
+aula-sama-migrate = "aula_sama.migrate:main"
 
 [build-system]
 requires = ["hatchling"]

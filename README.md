@@ -81,6 +81,8 @@ El código se sincroniza con git; **los datos no**. Con `docker compose` cada eq
 - `DATABASE_URL` → PostgreSQL gestionado (p. ej. Supabase o Neon).
 - `STORAGE_BACKEND=s3` + `S3_*` → bucket S3-compatible (p. ej. Supabase Storage o Cloudflare R2).
 
+Para pasar a la nube lo ya ingerido sin reingestar: con los contenedores locales encendidos y `.env` apuntando a la nube, `uv run aula-sama-migrate` (simulación) y luego `uv run aula-sama-migrate --apply`. Copia las tablas del registro (el destino debe estar vacío), los archivos de `data/storage` y los puntos de Qdrant con sus vectores.
+
 ### Pipeline de ingesta
 
 `src/aula_sama/ingestion/`: registro de fuente → snapshot del original → parse (PDF con `pymupdf4llm` y OCR automático en páginas sin texto; Word con `python-docx` en orden de lectura —subtítulos, listas, tablas, cambios con control aceptados— y sus figuras descritas con Claude (visión) en su posición; YouTube con sus subtítulos o, si no tiene, audio vía `yt-dlp` transcrito con OpenAI `gpt-transcribe` en ventanas cortadas en silencios para conservar timestamps; archivos de audio/video igual; imágenes e infografías convertidas a Markdown con Claude (visión), en orden de lectura y con descripción de mapas/colores; un zip crea una fuente por carpeta; web con `trafilatura`) → chunking estructural (~650 tokens, respetando encabezados y conservando página o timestamps) → embeddings Voyage (`input_type="document"`) + BM25 sparse (`fastembed`) → upsert en Qdrant con IDs deterministas. Reingestar un original idéntico no hace nada; uno modificado crea una versión nueva y reemplaza sus chunks.

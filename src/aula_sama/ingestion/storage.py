@@ -61,9 +61,9 @@ class S3Storage:
     def delete_prefix(self, prefix: str) -> None:
         paginator = self.client.get_paginator("list_objects_v2")
         for page in paginator.paginate(Bucket=self.bucket, Prefix=prefix):
-            keys = [{"Key": obj["Key"]} for obj in page.get("Contents", [])]
-            if keys:
-                self.client.delete_objects(Bucket=self.bucket, Delete={"Objects": keys})
+            # Uno a uno: Supabase Storage rechaza DeleteObjects ("must have required property 'Body'").
+            for obj in page.get("Contents", []):
+                self.client.delete_object(Bucket=self.bucket, Key=obj["Key"])
 
 
 def get_storage(settings: Settings | None = None) -> Storage:
