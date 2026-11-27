@@ -81,6 +81,15 @@ El código se sincroniza con git; **los datos no**. Con `docker compose` cada eq
 - `DATABASE_URL` → PostgreSQL gestionado (p. ej. Supabase o Neon).
 - `STORAGE_BACKEND=s3` + `S3_*` → bucket S3-compatible (p. ej. Supabase Storage o Cloudflare R2).
 
+Retomar en otro equipo con el corpus en la nube (no hace falta Docker ni `data/`):
+
+```bash
+git clone git@github.com:SAMA-AI-EAFIT/aula-sama.git && cd aula-sama
+# copiar el .env (con QDRANT_*, DATABASE_URL, STORAGE_BACKEND=s3 y S3_*) a la raíz
+uv sync
+uv run aula-sama-ingest ruta/a/archivos/* --publisher DAGRAN   # escribe directo en la nube
+```
+
 Para pasar a la nube lo ya ingerido sin reingestar: con los contenedores locales encendidos y `.env` apuntando a la nube, `uv run aula-sama-migrate` (simulación) y luego `uv run aula-sama-migrate --apply`. Copia las tablas del registro (el destino debe estar vacío), los archivos de `data/storage` y los puntos de Qdrant con sus vectores.
 
 ### Pipeline de ingesta
