@@ -1,0 +1,9 @@
+# salidas de render de Manim (se regeneran)
+media/
+slides/
+__pycache__/
+qa/
+.env
+audio/*.wav
+.venv/
+dist/
