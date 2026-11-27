@@ -113,6 +113,27 @@ def test_check_answer_drops_ungrounded_and_forbidden_sentences(run):
     assert state["route_reason"].endswith("guardrail_edited")
 
 
+def _check(segments, title="Guía"):
+    evidence = [{"text": "La temporada va hasta el 30 de noviembre.", "uri": "", "title": title, "locator": "p. 3"}]
+    state = {"messages": [{"role": "user", "content": "¿cuándo?"}], "evidence": evidence,
+             "draft": {"text": "".join(t for t, _ in segments), "segments": [list(s) for s in segments]}}
+    return G.check_answer(state)
+
+
+def test_check_answer_drops_a_sentence_split_across_segments_whole():
+    # Antes se borraba solo la mitad del segundo segmento y quedaba «noviembre En Antioquia», sin punto
+    out = _check([("La temporada va hasta el 30 de noviembre", [0]),
+                  (", igual que en 2025. En Antioquia los efectos son indirectos.", [0])])
+    assert out["guardrail_flags"] == ["sin_fuente:2025"]
+    assert "".join(t for t, _ in out["draft"]["segments"]) == "En Antioquia los efectos son indirectos."
+
+
+def test_check_answer_accepts_years_from_the_source_title():
+    segments = [("Según el SCG (2017), el creep es un movimiento muy lento.", [0])]
+    assert _check(segments, title="SCG - 2017 - Clasificación de movimientos en masa") == {}
+    assert _check(segments)["guardrail_flags"] == ["sin_fuente:2017"]
+
+
 def test_check_answer_falls_back_when_nothing_survives(run):
     state, _ = run("educational_in_scope", segments=[("Ya registré su solicitud de inspección.", [0])])
     assert state["route_reason"] == "guardrail_empty" and "No tengo una fuente" in state["answer"]

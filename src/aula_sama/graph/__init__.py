@@ -110,13 +110,20 @@ def generate_answer(state: AulaSamaState) -> dict:
 
 def check_answer(state: AulaSamaState) -> dict:
     """Quita las oraciones con números, enlaces o correos ausentes de la evidencia, o con frases prohibidas."""
-    reference = "\n".join([_question(state)] + [f"{e['text']}\n{e['uri']}" for e in state["evidence"]])
-    segments, flags = [], []
-    for text, cited in state["draft"]["segments"]:
-        cleaned, found = guardrails.drop_sentences(text, lambda sentence: guardrails.violations(sentence, reference))
-        flags += found
-        if cleaned.strip() or "\n" in cleaned:
-            segments.append([cleaned, cited if cleaned.strip() else []])
+    # El título y la ubicación cuentan como fuente: el modelo cita años como «SCG (2017)» que solo están ahí
+    reference = "\n".join(
+        [_question(state)]
+        + [f"{e['text']}\n{e['uri']}\n{e.get('title', '')}\n{e.get('locator', '')}" for e in state["evidence"]]
+    )
+    draft = state["draft"]["segments"]
+    texts, flags = guardrails.drop_sentences_in_segments(
+        [t for t, _ in draft], lambda sentence: guardrails.violations(sentence, reference)
+    )
+    segments = [
+        [cleaned, cited if cleaned.strip() else []]
+        for cleaned, (_, cited) in zip(texts, draft, strict=True)
+        if cleaned.strip() or "\n" in cleaned
+    ]
     if not flags:
         return {}
     if not "".join(t for t, _ in segments).strip():

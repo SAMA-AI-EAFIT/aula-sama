@@ -93,11 +93,39 @@ def violations(sentence: str, reference: str) -> list[str]:
 
 def drop_sentences(text: str, check: Callable[[str], list[str]]) -> tuple[str, list[str]]:
     """Elimina las oraciones con problemas y devuelve el texto limpio y los problemas hallados."""
-    parts = _SENTENCE_SPLIT.split(text)
-    flags: list[str] = []
-    for i in range(0, len(parts), 2):  # posiciones pares: oraciones; impares: separadores
-        if found := check(parts[i]):
-            flags += found
-            parts[i] = ""
-    cleaned = re.sub(r"(?<=\S)[ \t]{2,}", " ", "".join(parts))
+    (cleaned,), flags = drop_sentences_in_segments([text], check)
     return cleaned, flags
+
+
+def drop_sentences_in_segments(
+    segments: list[str], check: Callable[[str], list[str]]
+) -> tuple[list[str], list[str]]:
+    """Como drop_sentences, pero sobre un texto partido en segmentos (uno por bloque de citas).
+
+    Las oraciones se revisan sobre el texto completo: una oración puede empezar en un segmento y
+    terminar en el siguiente, y revisarla por pedazos borraría solo el final, con su punto.
+    """
+    full = "".join(segments)
+    flags: list[str] = []
+    drop: list[tuple[int, int]] = []
+    start = 0
+    for sep in [*_SENTENCE_SPLIT.finditer(full), None]:
+        end = sep.start() if sep else len(full)
+        if (sentence := full[start:end]) and (found := check(sentence)):
+            flags += found
+            drop.append((start, end))
+        start = sep.end() if sep else end
+    out, offset = [], 0
+    for seg in segments:
+        lo, hi = offset, offset + len(seg)
+        keep = [c for i, c in enumerate(seg, lo) if not any(a <= i < b for a, b in drop if a < hi and b > lo)]
+        out.append("".join(keep))
+        offset = hi
+    # Espacios dobles que quedan donde estaba la oración, también entre un segmento y el siguiente
+    for k, seg in enumerate(out):
+        seg = re.sub(r"(?<=\S)[ \t]{2,}", " ", seg)
+        before = "".join(out[:k])
+        if not before.strip(" \t") or re.search(r"[ \t]$", before):
+            seg = re.sub(r"^[ \t]+", "", seg)
+        out[k] = seg
+    return out, flags
