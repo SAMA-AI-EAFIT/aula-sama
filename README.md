@@ -122,7 +122,7 @@ sudo systemctl status aula-sama; tail -f ~/streamlit.log                        
 gcloud compute instances stop aula-sama-vm --zone us-east1-b --project aula-sama-workshop    # apagar
 ```
 
-Al encender la VM la app arranca sola (tarda alrededor de un minuto). La IP es estática, así que la dirección no cambia. Si cambian las dependencias, correr `uv sync` en la VM antes de reiniciar el servicio.
+El servicio está habilitado para arrancar con la máquina y se verificó que se recupera solo si el proceso se cae; el arranque tras encender la VM todavía no se ha probado. La primera vez que se encienda, comprobar con `curl http://35.231.79.12:8502/_stcore/health` (debe responder `ok`); si no, entrar por SSH y correr `sudo systemctl status aula-sama`. La IP es estática, así que la dirección no cambia. Si cambian las dependencias, correr `uv sync` en la VM antes de reiniciar el servicio.
 
 ### Presentación e informe
 
