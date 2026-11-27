@@ -112,7 +112,7 @@ La página «Retos SAMA» del chat (`src/aula_sama/chat/retos.py`) arma trivias 
 
 ### Despliegue
 
-El chat corre en la VM `aula-sama-vm` de Google Cloud (proyecto `aula-sama-workshop`, zona `us-east1-b`, IP estática `aula-sama-ip`, puerto 8502 abierto por la regla `allow-aula-sama-8502`). La app es el servicio de systemd `aula-sama`: arranca con la máquina y se reinicia sola si se cae. El código está en `~/aula-sama` (rama `main`) y el log en `~/streamlit.log`.
+El chat corre en la VM `aula-sama-vm` de Google Cloud (proyecto `aula-sama-workshop`, zona `us-east1-b`, IP pública efímera, puerto 8502 abierto por la regla `allow-aula-sama-8502`). La app es el servicio de systemd `aula-sama`: arranca con la máquina y se reinicia sola si se cae. El código está en `~/aula-sama` (rama `main`) y el log en `~/streamlit.log`.
 
 ```bash
 gcloud compute instances start aula-sama-vm --zone us-east1-b --project aula-sama-workshop   # encender
@@ -122,7 +122,14 @@ sudo systemctl status aula-sama; tail -f ~/streamlit.log                        
 gcloud compute instances stop aula-sama-vm --zone us-east1-b --project aula-sama-workshop    # apagar
 ```
 
-El servicio está habilitado para arrancar con la máquina y se verificó que se recupera solo si el proceso se cae; el arranque tras encender la VM todavía no se ha probado. La primera vez que se encienda, comprobar con `curl http://35.231.79.12:8502/_stcore/health` (debe responder `ok`); si no, entrar por SSH y correr `sudo systemctl status aula-sama`. La IP es estática, así que la dirección no cambia. Si cambian las dependencias, correr `uv sync` en la VM antes de reiniciar el servicio.
+El servicio está habilitado para arrancar con la máquina y se verificó que se recupera solo si el proceso se cae; el arranque tras encender la VM todavía no se ha probado. La IP pública es efímera: **cambia cada vez que se enciende la VM**. Para saber la actual:
+
+```bash
+gcloud compute instances describe aula-sama-vm --zone us-east1-b --project aula-sama-workshop \
+  --format='value(networkInterfaces[0].accessConfigs[0].natIP)'
+```
+
+El chat queda en `http://<IP>:8502`. La primera vez que se encienda, comprobar con `curl http://<IP>:8502/_stcore/health` (debe responder `ok`); si no, entrar por SSH y correr `sudo systemctl status aula-sama`. Si cambian las dependencias, correr `uv sync` en la VM antes de reiniciar el servicio.
 
 ### Presentación e informe
 
