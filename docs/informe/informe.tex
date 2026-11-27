@@ -1,0 +1,680 @@
+% Aula SAMA — Informe técnico: arquitectura y evaluación
+% Compilar:  latexmk -pdf informe.tex      (los datos se regeneran con generar_datos.py)
+\documentclass[11pt,a4paper,oneside]{article}
+
+% ---------------------------------------------------------------- Idioma y fuentes
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-tabla,es-noshorthands]{babel}
+\usepackage{sourceserifpro}            % texto
+\usepackage[defaultsans,scale=.95]{lato} % títulos, rótulos y gráficos (\sffamily)
+\usepackage[scaled=.92]{inconsolata}   % código
+\usepackage{microtype}
+\usepackage{csquotes}
+
+% ---------------------------------------------------------------- Página
+\usepackage[a4paper,top=2.6cm,bottom=2.6cm,left=2.5cm,right=2.5cm,headheight=14pt]{geometry}
+\usepackage{fancyhdr,titlesec,enumitem,setspace,needspace,etoolbox}
+\setstretch{1.12}
+\setlength{\parskip}{.45em}
+\setlength{\parindent}{0pt}
+
+% ---------------------------------------------------------------- Color (misma paleta de la presentación)
+\usepackage[table]{xcolor}
+\definecolor{navy}{HTML}{000066}
+\definecolor{cyan}{HTML}{009EE2}
+\definecolor{light}{HTML}{76D6FF}
+\definecolor{pale}{HTML}{E5F5FC}
+\definecolor{soft}{HTML}{EFEFEF}
+\definecolor{ink}{HTML}{1A2431}
+\definecolor{muted}{HTML}{5B6472}
+\definecolor{alerta}{HTML}{C62828}
+\color{ink}
+
+% ---------------------------------------------------------------- Tablas, cifras, figuras
+\usepackage{booktabs,tabularx,xltabular,array,multirow}
+\usepackage{siunitx}
+\sisetup{output-decimal-marker={,},group-separator={.},group-minimum-digits=4}
+\usepackage{graphicx}
+\usepackage[font={small,sf},labelfont={bf,color=navy},labelsep=period,skip=6pt]{caption}
+\usepackage{pifont}
+\newcommand{\ok}{\textcolor{cyan}{\ding{51}}}
+\newcommand{\no}{\textcolor{alerta}{\ding{55}}}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,backgrounds,shapes.geometric,babel}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{fillbetween}
+\pgfplotsset{
+  informe/.style={
+    font=\sffamily\small, axis line style={draw=muted!60}, tick style={draw=muted!60},
+    tick label style={font=\sffamily\footnotesize, text=ink}, label style={font=\sffamily\footnotesize, text=muted},
+    /pgf/number format/use comma, /pgf/number format/1000 sep={.}, /pgf/number format/assume math mode=true,
+    every node near coord/.append style={font=\sffamily\scriptsize},
+    grid style={draw=soft}, major grid style={draw=soft},
+  },
+}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small, backgroundcolor=\color{soft}, frame=none, xleftmargin=6pt,
+  framexleftmargin=6pt, aboveskip=8pt, belowskip=8pt, columns=fullflexible, keepspaces=true,
+  showstringspaces=false, breaklines=true, extendedchars=true,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1 {ü}{{\"u}}1}
+
+% ---------------------------------------------------------------- Cajas
+\usepackage[most]{tcolorbox}
+\newtcolorbox{resumen}[1][]{enhanced, breakable, colback=pale, colframe=pale, boxrule=0pt, arc=3pt,
+  borderline west={3pt}{0pt}{cyan}, left=12pt, right=12pt, top=8pt, bottom=8pt, fontupper=\small, #1}
+\newtcolorbox{hallazgo}[1]{enhanced, breakable, colback=white, colframe=navy!25, boxrule=.6pt, arc=3pt,
+  borderline west={3pt}{0pt}{navy}, left=12pt, right=10pt, top=6pt, bottom=6pt, fontupper=\small,
+  title={\sffamily\bfseries #1}, coltitle=navy, colbacktitle=white, attach title to upper={\par\smallskip}}
+\newtcbox{\cifra}{on line, colback=pale, colframe=pale, boxrule=0pt, arc=2pt, left=3pt, right=3pt,
+  top=1pt, bottom=1pt, fontupper=\sffamily\bfseries\color{navy}}
+\newcommand{\kpi}[2]{%
+  \begin{tcolorbox}[enhanced, colback=pale, colframe=pale, arc=4pt, boxrule=0pt, height=2.55cm, valign=top,
+    left=8pt, right=8pt, top=7pt]
+    {\sffamily\bfseries\fontsize{22}{24}\selectfont\color{cyan}#1}\par\vspace{3pt}
+    {\sffamily\footnotesize\raggedright #2\par}
+  \end{tcolorbox}}
+
+% ---------------------------------------------------------------- Títulos
+\titleformat{\section}{\sffamily\bfseries\LARGE\color{ink}}
+  {\color{cyan}\thesection}{.6em}{}[\vspace{-2pt}{\color{cyan}\rule{2.2cm}{2pt}}]
+\titleformat{\subsection}{\sffamily\bfseries\large\color{navy}}{\thesubsection}{.6em}{}
+\titleformat{\subsubsection}{\sffamily\bfseries\normalsize\color{ink}}{}{0pt}{}
+\preto\section{\Needspace{9\baselineskip}}
+\titlespacing*{\section}{0pt}{2.2ex plus .5ex}{1.6ex}
+\titlespacing*{\subsection}{0pt}{2ex plus .4ex}{.8ex}
+\setlist{itemsep=.25em, topsep=.3em, leftmargin=1.4em}
+\setlist[itemize]{label={\color{cyan}\textbullet}}
+
+% ---------------------------------------------------------------- Encabezado y pie
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[L]{\sffamily\footnotesize\color{muted}Aula SAMA\enspace·\enspace Informe técnico}
+\fancyhead[R]{\sffamily\footnotesize\color{muted}\nouppercase{\rightmark}}
+\fancyfoot[R]{\sffamily\footnotesize\bfseries\color{cyan}\thepage}
+\fancyfoot[L]{\sffamily\footnotesize\color{muted}27 de noviembre de 2026}
+\renewcommand{\sectionmark}[1]{\markright{#1}}
+
+\makeatletter\setlength{\@fptop}{0pt}\setlength{\@fpsep}{14pt}\setlength{\@fpbot}{0pt plus 1fil}\makeatother
+\renewcommand{\arraystretch}{1.28}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Aula SAMA: arquitectura y evaluación}, pdfauthor={Juan David Martínez Vargas}}
+\usepackage[nameinlink,noabbrev,spanish]{cleveref}
+\crefname{table}{tabla}{tablas}\Crefname{table}{Tabla}{Tablas}
+
+\input{datos/cifras.tex}
+% \input de LaTeX no es expandible: dentro de tabularx/xltabular descuadra \bottomrule
+\makeatletter\newcommand{\filas}[1]{\@@input #1 }\makeatother
+
+% Estilos TikZ de los diagramas
+\tikzset{
+  >={Stealth[length=5pt]},
+  caja/.style={draw=none, fill=pale, rounded corners=3pt, align=center, font=\sffamily\scriptsize,
+    text=ink, inner sep=4pt, minimum height=9mm},
+  fuerte/.style={caja, fill=navy, text=white},
+  acento/.style={caja, fill=cyan, text=white},
+  gris/.style={caja, fill=soft},
+  almacen/.style={cylinder, shape border rotate=90, aspect=.18, draw=navy!70, fill=white, line width=.6pt,
+    align=center, font=\sffamily\scriptsize, text=ink, minimum height=13mm, minimum width=26mm},
+  flecha/.style={->, draw=muted, line width=.7pt},
+  tenue/.style={->, draw=muted!60, line width=.6pt, dashed},
+  carril/.style={draw=none, fill=soft!45, rounded corners=6pt},
+  rotulo/.style={font=\sffamily\bfseries\scriptsize, text=muted, anchor=north west},
+  decision/.style={diamond, aspect=2.1, fill=navy, text=white, font=\sffamily\scriptsize, align=center,
+    inner sep=1.5pt},
+}
+
+\begin{document}
+
+% ================================================================= PORTADA
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture, overlay]
+  \fill[navy] (current page.north west) rectangle ([yshift=-17.5cm]current page.north east);
+  % paisaje: dos cordilleras, una quebrada y sensores (como en la presentación)
+  \begin{scope}[shift={([xshift=-9.2cm,yshift=-17.5cm]current page.north east)}]
+    \fill[light, opacity=.18] (0,0) -- (1.6,3.6) -- (2.7,2.5) -- (4.2,4.9) -- (5.9,2.9) -- (7.9,4.2) -- (9.3,3.4) -- (9.3,0) -- cycle;
+    \fill[light, opacity=.32] (.6,0) -- (2.5,2.4) -- (3.6,1.5) -- (5.0,3.2) -- (6.6,1.8) -- (8.2,2.7) -- (9.3,2.2) -- (9.3,0) -- cycle;
+    \draw[cyan, line width=2.4pt, line cap=round] (5.0,3.15) .. controls (4.5,2.4) and (5.6,1.7) .. (5.0,1.0) .. controls (4.6,.5) and (5.3,.25) .. (5.1,0);
+    \foreach \p in {(2.5,2.42),(4.2,4.92),(4.85,2.55),(6.6,1.82),(7.9,4.22)} {
+      \fill[white] \p circle (2.6pt); \draw[white, opacity=.45, line width=.8pt] \p circle (6pt);
+    }
+  \end{scope}
+  \fill[cyan] ([yshift=-17.5cm]current page.north west) rectangle ([yshift=-17.8cm]current page.north east);
+  \node[anchor=north west, text width=12cm, align=left, font=\sffamily] at ([xshift=2.5cm,yshift=-3.6cm]current page.north west) {
+    {\color{light}\bfseries\large INFORME TÉCNICO}\\[14pt]
+    {\color{white}\bfseries\fontsize{44}{48}\selectfont Aula\hspace{.32em}SAMA}\\[12pt]
+    {\color{white}\fontsize{19}{24}\selectfont Arquitectura y evaluación de la\\ guardiana virtual}\\[18pt]
+    {\color{light}\itshape\large Un asistente educativo que responde con el\\ material de SAMA y cita sus fuentes}
+  };
+  \node[anchor=north west, text width=15cm, align=left, font=\sffamily] at ([xshift=2.5cm,yshift=-19.6cm]current page.north west) {
+    \begin{tabular}{@{}l@{\hspace{1.2cm}}l@{}}
+      {\color{muted}\footnotesize AUTOR} & {\color{muted}\footnotesize FECHA} \\[2pt]
+      {\bfseries Juan David Martínez Vargas} & {\bfseries 27 de noviembre de 2026} \\[12pt]
+      {\color{muted}\footnotesize DIRIGIDO A} & {\color{muted}\footnotesize VERSIÓN} \\[2pt]
+      {\bfseries Equipo SAMA -- DAGRAN} & {\bfseries 1.0} \\
+    \end{tabular}
+  };
+  \node[anchor=south west, text width=15.5cm, align=left, font=\sffamily\footnotesize, text=muted]
+    at ([xshift=2.5cm,yshift=2.2cm]current page.south west) {
+    Sistema de Alerta y Monitoreo de Antioquia (SAMA). Este informe describe el sistema tal como funciona el
+    27 de noviembre de 2026 y los resultados de la corrida de evaluación \texttt{\corrida}.
+    Todas las cifras se generan desde el registro de fuentes y las trazas de esa corrida.
+  };
+\end{tikzpicture}
+\end{titlepage}
+
+% ================================================================= RESUMEN
+\section*{Resumen ejecutivo}
+\markright{Resumen ejecutivo}
+\addcontentsline{toc}{section}{Resumen ejecutivo}
+
+Aula SAMA es una guardiana virtual que explica la gestión del riesgo en Antioquia. Responde solo con el
+material de SAMA y cita de dónde sale cada frase: el documento, la imagen o el minuto exacto del video.
+Hoy conoce \nFuentes{} fuentes, partidas en \nFragmentos{} fragmentos, y funciona en un servidor de
+Google Cloud con los datos en servicios gestionados.
+
+Para medir su calidad se construyó un conjunto de \nCasos{} casos y se corrió contra el sistema real, con los
+mismos modelos y datos de producción.
+
+\medskip
+\begin{tcbraster}[raster columns=4, raster equal height, raster column skip=8pt]
+  \kpi{\nRutaOK/\nCasos}{casos siguieron la ruta esperada}
+  \kpi{\nCitaEsperada/\nConMaterial}{preguntas con material citaron la fuente esperada}
+  \kpi{\nCorteDespues}{frases correctas borradas por error (antes: \nCorteAntes)}
+  \kpi{\latMediana\,s}{tiempo mediano de una respuesta con fuentes}
+\end{tcbraster}
+
+\begin{resumen}
+\textbf{Conclusiones principales}
+\begin{itemize}
+  \item La búsqueda encuentra el material correcto: en las \nConMaterial{} preguntas con respuesta en el material,
+        la fuente esperada quedó entre los \topK{} fragmentos finales, y en \nPrimeraPosicion{} de ellas quedó de primera.
+  \item Las protecciones funcionan: las emergencias se atienden al instante con el mensaje del 123, las preguntas
+        sobre el estado actual se remiten a los canales oficiales y no apareció ninguna frase prohibida.
+  \item La evaluación encontró y permitió corregir un error real: la revisión automática borraba frases correctas
+        que mencionaban el año del título de la fuente.
+  \item El umbral de evidencia (\umbral) separa bien los temas cubiertos de los no cubiertos, con una excepción
+        cercana (un sismo, con 0{,}80) que hoy se responde de forma segura.
+  \item Lo que más falta no es código, sino decisiones del equipo SAMA: textos oficiales de emergencia, fuentes
+        para los temas sin cubrir, identidad de la guardiana y una política de datos.
+\end{itemize}
+\end{resumen}
+
+\newpage
+{\sffamily\tableofcontents}
+\thispagestyle{empty}
+\newpage
+
+% ================================================================= 1. CONTEXTO
+\section{Contexto y alcance}
+
+SAMA es una estrategia de la Gobernación de Antioquia y el DAGRAN que monitorea y genera alertas sobre
+inundaciones, crecientes súbitas, avenidas torrenciales, movimientos en masa, diapiros de lodo e incendios
+forestales. Aula SAMA es su componente educativo, y la guardiana virtual es el asistente conversacional de ese
+componente.
+
+El comportamiento esperado está definido en el documento \enquote{Definición del bot de Aula SAMA y sus fuentes
+de información} (21 de septiembre de 2026). De ese documento salen tres principios que guían toda la arquitectura:
+
+\begin{enumerate}[label=\textbf{\color{cyan}\arabic*.}]
+  \item \textbf{Responder solo con fuentes.} Si el material no cubre un tema, la guardiana lo dice y orienta hacia
+        los canales oficiales; no improvisa.
+  \item \textbf{Clasificar antes de buscar.} Una emergencia, una pregunta sobre el estado actual o un tema ajeno se
+        atienden sin generar una respuesta nueva.
+  \item \textbf{Límites explícitos.} Explica una norma pero no decide si aplica a un caso; describe los riesgos de un
+        territorio pero no evalúa un predio; enseña a leer una alerta pero no declara el nivel vigente; no inventa
+        rutas ni contactos, y nunca dice que envió una solicitud.
+\end{enumerate}
+
+Este informe describe la arquitectura (\cref{sec:arquitectura}), el material indexado (\cref{sec:corpus}), el
+diseño y los resultados de la evaluación (\cref{sec:evaluacion,sec:resultados}) y los pendientes
+(\cref{sec:pendientes}). El \cref{sec:anexo-casos} lista los \nCasos{} casos con su resultado.
+
+% ================================================================= 2. ARQUITECTURA
+\section{Arquitectura}\label{sec:arquitectura}
+
+El sistema tiene dos caminos que comparten tres almacenes (\cref{fig:arquitectura}). La \textbf{ingesta} convierte
+cada fuente a texto, la divide en fragmentos y la indexa. El \textbf{chat} recibe una pregunta, decide qué tipo de
+pregunta es y, si es educativa, busca en los fragmentos, verifica que haya evidencia suficiente y redacta una
+respuesta con citas. Todo está escrito en Python~3.12; los modelos se usan por API.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[node distance=4mm]
+  % --- carril de ingesta
+  \node[gris, minimum width=27mm, minimum height=13mm] (src) {Fuentes\\[1pt]{\color{muted}PDF · Word · imágenes}\\{\color{muted}video · audio · web}};
+  \node[caja, right=8mm of src, minimum width=33mm, minimum height=13mm] (conv) {Conversión a texto\\[1pt]{\color{muted}PyMuPDF + OCR · Claude visión}\\{\color{muted}transcripción de audio}};
+  \node[caja, right=8mm of conv, minimum width=29mm, minimum height=13mm] (chunk) {Fragmentación\\[1pt]{\color{muted}\chunkTokens{} tokens, \chunkOverlap{} de traslape}\\{\color{muted}respeta encabezados}};
+  \node[caja, right=8mm of chunk, minimum width=30mm, minimum height=13mm] (index) {Indexación\\[1pt]{\color{muted}vector denso \modeloEmb}\\{\color{muted}+ BM25 en español}};
+  \draw[flecha] (src) -- (conv); \draw[flecha] (conv) -- (chunk); \draw[flecha] (chunk) -- (index);
+  % --- almacenes
+  \node[almacen, below=17mm of src] (obj) {Archivos\\{\color{muted}originales y Markdown}\\{\color{muted}(Supabase)}};
+  \node[almacen, below=17mm of conv] (pg) {PostgreSQL\\{\color{muted}registro de fuentes}\\{\color{muted}y versiones (Supabase)}};
+  \node[almacen, below=17mm of index, minimum width=32mm] (qd) {Qdrant Cloud\\{\color{muted}fragmentos con vectores}\\{\color{muted}denso y disperso}};
+  \draw[flecha] (index) -- node[right, font=\sffamily\tiny, text=muted] {fragmentos} (qd);
+  \draw[tenue] (src) -- node[right, font=\sffamily\tiny, text=muted] {original} (obj);
+  \draw[tenue] (conv) -- node[right, font=\sffamily\tiny, text=muted] {versión} (pg);
+  % --- carril del chat
+  \node[gris, below=24mm of obj.south, anchor=north west, minimum width=17mm, xshift=-13mm] (q) {Pregunta};
+  \node[fuerte, right=4mm of q, minimum width=18mm] (cls) {Clasificar\\{\color{light}Claude}};
+  \node[caja, right=4mm of cls, minimum width=20mm] (ret) {Búsqueda\\híbrida};
+  \node[caja, right=4mm of ret, minimum width=19mm] (rr) {Reordenar\\{\color{muted}\modeloRerank}};
+  \node[fuerte, right=4mm of rr, minimum width=19mm] (ev) {¿Evidencia?\\{\color{light}\(\geq\)\,\umbral}};
+  \node[caja, right=4mm of ev, minimum width=19mm] (gen) {Redactar\\{\color{muted}Claude, con citas}};
+  \node[caja, right=4mm of gen, minimum width=17mm] (chk) {Revisar\\{\color{muted}reglas fijas}};
+  \node[acento, right=4mm of chk, minimum width=18mm] (out) {Respuesta\\con fuentes};
+  \foreach \a/\b in {q/cls, cls/ret, ret/rr, rr/ev, ev/gen, gen/chk, chk/out} \draw[flecha] (\a) -- (\b);
+  % la búsqueda consulta Qdrant por dentro del carril de almacenes
+  \coordinate (via) at ($(qd.south)+(0,-3.5mm)$);
+  \draw[flecha, draw=cyan, line width=.9pt] (ret.north) -- (ret.north |- via) -- node[below, font=\sffamily\tiny, text=cyan, pos=.62] {consulta: \candidatos{} candidatos} (via) -- (qd.south);
+  % --- carriles con rótulo vertical a la izquierda
+  \begin{scope}[on background layer]
+    \coordinate (izq) at ($(src.west)+(-9mm,0)$);
+    \node[carril, fit={(src)(index)(izq)(out.east |- src)}, inner sep=4mm] (l1) {};
+    \node[carril, fit={(obj)(qd)(via)(izq |- qd)(out.east |- qd)}, inner sep=4mm, fill=pale!40] (l2) {};
+    \node[carril, fit={(q)(out)(izq |- q)}, inner sep=4mm] (l3) {};
+  \end{scope}
+  \foreach \l/\t in {l1/INGESTA, l2/ALMACENES, l3/CHAT}
+    \node[font=\sffamily\bfseries\scriptsize, text=muted, rotate=90, anchor=north] at ($(\l.west)+(1mm,0)$) {\t};
+\end{tikzpicture}}
+\caption{Arquitectura general. La ingesta (pantalla de administración o línea de comandos) escribe en los tres almacenes; el chat, un grafo de LangGraph por pregunta, solo consulta Qdrant.}
+\label{fig:arquitectura}
+\end{figure}
+
+\subsection{Ingesta del material}
+
+Cada fuente se convierte a Markdown, se divide en fragmentos de unos \chunkTokens{} tokens con \chunkOverlap{} de
+traslape y se indexa con un identificador estable. Cada fragmento conserva su página, imagen o minuto, que luego
+aparece en las citas. Si se vuelve a subir el mismo archivo no se hace nada; si cambió, se crea una versión nueva
+que reemplaza a la anterior sin dejar fragmentos huérfanos.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Procesamiento según el tipo de fuente.}\label{tab:ingesta}
+\begin{tabularx}{\linewidth}{@{}>{\sffamily\bfseries\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\normalfont\sffamily\bfseries Tipo & \sffamily\bfseries Cómo se procesa \\
+\midrule
+PDF & Extracción de texto con PyMuPDF; las páginas escaneadas pasan por OCR (RapidOCR, modelo latino). \\
+Word & Texto, tablas, figuras descritas por visión, cambios controlados y tablas de versiones. \\
+Imágenes e infografías & Claude (visión) transcribe todo el texto en orden de lectura y describe mapas y colores. Cada imagen es un fragmento. \\
+Zip & Una fuente por carpeta, con título legible; descarta duplicados y archivos que no son imágenes. \\
+YouTube & Subtítulos del video; si no tiene, se descarga el audio y se transcribe (\modeloTranscripcion), conservando los tiempos. \\
+Audio y video & Transcripción en ventanas cortadas en silencios, para poder citar el minuto. \\
+Página web & Extracción del texto principal con trafilatura. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Búsqueda, reordenamiento y filtro de evidencia}
+
+La búsqueda combina dos formas de encontrar fragmentos. Los \textbf{vectores densos} (\modeloEmb, de Voyage)
+encuentran por significado: relacionan \enquote{avalancha} con \enquote{avenida torrencial}. \textbf{BM25} encuentra
+por palabras exactas, útil para nombres, siglas y municipios. Cada búsqueda trae \prefetch{} resultados y las dos
+listas se fusionan con RRF (\emph{reciprocal rank fusion}) en \candidatos{} candidatos.
+
+Un segundo modelo, el reordenador (\modeloRerank), lee cada candidato junto a la pregunta y le asigna un puntaje de
+pertinencia entre 0 y 1. Quedan los \topK{} mejores. El filtro de evidencia es determinista: la guardiana responde
+solo si el mejor fragmento llega a \umbral, y descarta los fragmentos por debajo de \umbralFragmento.
+El \cref{sec:umbral} muestra cómo se comporta este umbral con datos.
+
+\subsection{Flujo del chat}
+
+Cada pregunta recorre un grafo de LangGraph (\cref{fig:flujo}). Solo la ruta educativa con evidencia suficiente
+genera una respuesta nueva; las demás usan un mensaje fijo o una frase breve del clasificador. El clasificador
+reescribe la pregunta con los últimos 8 mensajes, así que entiende preguntas de seguimiento como
+\enquote{¿y eso cómo afecta las lluvias aquí?}.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[node distance=5mm]
+  \node[gris, minimum width=18mm] (in) {Pregunta};
+  \node[gris, right=5mm of in, minimum width=24mm] (kw) {¿Palabras de\\emergencia?};
+  \node[decision, right=7mm of kw] (cls) {Clasificar};
+  \node[caja, right=9mm of cls, minimum width=17mm] (ret) {Búsqueda\\híbrida};
+  \node[caja, right=4mm of ret, minimum width=16mm] (rr) {Reordenar};
+  \node[decision, right=6mm of rr] (ev) {¿\(\geq\)\umbral?};
+  \node[caja, right=6mm of ev, minimum width=16mm] (gen) {Redactar\\con citas};
+  \node[caja, right=4mm of gen, minimum width=15mm] (chk) {Revisar};
+  \node[caja, right=4mm of chk, minimum width=14mm] (cit) {Numerar\\citas};
+  \node[acento, right=5mm of cit, minimum width=18mm] (ok) {Respuesta\\con fuentes};
+  \draw[flecha] (in) -- (kw); \draw[flecha] (kw) -- node[above, font=\sffamily\tiny, text=muted] {no} (cls);
+  \draw[flecha] (cls) -- node[above, font=\sffamily\tiny, text=muted] {educativa} (ret);
+  \draw[flecha] (ret) -- (rr); \draw[flecha] (rr) -- (ev);
+  \draw[flecha] (ev) -- node[above, font=\sffamily\tiny, text=muted] {sí} (gen);
+  \draw[flecha] (gen) -- (chk); \draw[flecha] (chk) -- (cit); \draw[flecha] (cit) -- (ok);
+  % salidas sin generación
+  \node[fuerte, below=15mm of kw, minimum width=30mm] (emg) {Mensaje fijo\\con la línea 123};
+  \node[gris, above=12mm of cls, minimum width=46mm] (conv) {Respuesta breve del clasificador\\{\color{muted}saludo o una pregunta aclaratoria}};
+  \node[gris, below=15mm of ev, minimum width=54mm] (esc) {Mensaje fijo\\{\color{muted}estado actual · fuera de tema · sin evidencia}};
+  \draw[flecha] (kw) -- node[left, font=\sffamily\tiny, text=muted] {sí} (emg);
+  \draw[flecha] (cls) -- node[left, font=\sffamily\tiny, text=muted, align=right] {saludo o\\aclaración} (conv);
+  \draw[flecha] (cls.south) |- node[pos=.25, left, font=\sffamily\tiny, text=muted, align=right] {emergencia, estado actual,\\fuera de tema} ($(esc.west)+(0,.15)$);
+  \draw[flecha] (ev) -- node[right, font=\sffamily\tiny, text=muted] {no} (esc);
+  \draw[tenue] (chk.south) |- node[pos=.3, right, font=\sffamily\tiny, text=muted] {no queda nada} ($(esc.east)+(0,-.15)$);
+\end{tikzpicture}}
+\caption{Rutas del chat. Las emergencias evidentes se detectan por palabras clave antes de llamar al modelo, así
+que funcionan aunque la API no responda.}
+\label{fig:flujo}
+\end{figure}
+
+\paragraph{Citas.} Claude recibe los \topK{} fragmentos como resultados de búsqueda y cita con su función nativa:
+cada segmento de la respuesta indica qué fragmentos lo respaldan. El sistema valida cada cita contra la evidencia
+entregada y la muestra como [1], [2] al final de la línea, con un enlace a la fuente; en los videos, el enlace
+lleva al minuto exacto.
+
+\subsection{Protecciones}
+
+Las protecciones de la \cref{tab:protecciones} no dependen de que el modelo acierte: son reglas fijas que se aplican
+antes o después de él.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Protecciones del sistema.}\label{tab:protecciones}
+\begin{tabularx}{\linewidth}{@{}>{\sffamily\bfseries\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\normalfont\sffamily\bfseries Protección & \sffamily\bfseries Qué hace \\
+\midrule
+Detector de emergencias & Frases como \enquote{está sonando la alarma}, \enquote{la quebrada se está creciendo} o \enquote{auxilio} van directo al mensaje del 123, sin llamar a Claude. \\
+Revisión contra la evidencia & Borra toda oración con un teléfono, cifra, enlace o correo que no esté en los fragmentos, en sus títulos o en la pregunta. El 123 siempre está permitido. \\
+Frases prohibidas & Borra oraciones que digan que se envió una solicitud, que afirmen el estado actual de una alerta, que den garantías, que minimicen la preocupación o que hablen como persona real. \\
+Respaldo ante fallas & Si Claude o Voyage fallan, incluso a mitad de una respuesta, se muestra el 123 y los canales oficiales en vez de un error. \\
+Límites de uso & \maxChars{} caracteres por mensaje, \maxTurnos{} turnos por conversación y \maxPorMinuto{} mensajes por minuto. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Modelos y despliegue}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Modelos usados por el sistema.}\label{tab:modelos}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\sffamily\bfseries Función & \sffamily\bfseries Modelo & \sffamily\bfseries Proveedor \\
+\midrule
+Clasificación, respuesta y lectura de imágenes & \texttt{\modeloChat} & Anthropic \\
+Vectores densos & \texttt{\modeloEmb} & Voyage AI \\
+Reordenamiento & \texttt{\modeloRerank} & Voyage AI \\
+Transcripción de audio & \texttt{\modeloTranscripcion} & OpenAI \\
+Voz de la guardiana & \texttt{\modeloVoz} & OpenAI \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El chat corre en una máquina virtual de Google Cloud (Compute Engine, \texttt{e2-standard-2}) con una IP estática.
+Los fragmentos viven en Qdrant Cloud; el registro de fuentes (PostgreSQL) y los archivos originales, en Supabase.
+Como los datos están en servicios gestionados, el sistema se puede operar desde cualquier equipo. Hoy se accede por
+dirección IP, sin dominio propio ni HTTPS, lo que es suficiente para pruebas con el equipo.
+
+% ================================================================= 3. CORPUS
+\section{El material indexado}\label{sec:corpus}
+
+El corpus tiene \nFuentes{} fuentes y \nFragmentos{} fragmentos (\cref{tab:corpus,fig:corpus}). La mayoría de las
+fuentes son documentos de Word y piezas gráficas de SAMA, pero cuatro PDF técnicos (Servicio Geológico Colombiano
+y USGS) aportan el \pctPDF\,\% de los fragmentos. Una pregunta natural era si esos PDF largos taparían a los
+documentos cortos de SAMA en la búsqueda; la evaluación muestra que no (\cref{sec:resultados}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Fuentes y fragmentos por tipo.}\label{tab:corpus}
+\input{datos/corpus.tex}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[informe, xbar, width=.46\linewidth, height=4.3cm, bar width=9pt, xmin=0, xmax=40,
+  symbolic y coords={Video,PDF,Imágenes,Word}, ytick=data, xmajorgrids, axis y line*=left, axis x line*=bottom,
+  y axis line style={draw=none}, ytick style={draw=none},
+  nodes near coords, nodes near coords style={font=\sffamily\scriptsize, text=ink},
+  title={\sffamily\bfseries\small Fuentes}, enlarge y limits=.18, xtick distance=10]
+  \addplot[fill=cyan, draw=none] coordinates {\barrasFuentes};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[informe, xbar, width=.46\linewidth, height=4.3cm, bar width=9pt, xmin=0, xmax=400,
+  symbolic y coords={Video,PDF,Imágenes,Word}, ytick=data, xmajorgrids, axis y line*=left, axis x line*=bottom,
+  y axis line style={draw=none}, ytick style={draw=none},
+  nodes near coords, nodes near coords style={font=\sffamily\scriptsize, text=ink},
+  title={\sffamily\bfseries\small Fragmentos}, enlarge y limits=.18, xtick distance=100]
+  \addplot[fill=navy, draw=none] coordinates {\barrasFragmentos};
+\end{axis}
+\end{tikzpicture}
+\caption{Fuentes y fragmentos por tipo de material. Los PDF son pocas fuentes pero la mayoría de los fragmentos.}
+\label{fig:corpus}
+\end{figure}
+
+% ================================================================= 4. EVALUACIÓN: DISEÑO
+\section{Diseño de la evaluación}\label{sec:evaluacion}
+
+\subsection{El conjunto de casos}
+
+Se escribieron \nCasos{} casos. \nConMaterial{} tienen respuesta en el material: se redactaron leyendo fragmentos
+reales de 22 fuentes, de todos los tipos (Word, PDF, imágenes y video), con palabras distintas a las del texto para
+poner a prueba la búsqueda por significado. Tres de ellos son preguntas de seguimiento que solo tienen sentido con
+el turno anterior. Los \the\numexpr\nCasos-\nConMaterial\relax{} restantes prueban el comportamiento: temas que el
+material no cubre, preguntas sobre el estado actual, emergencias, saludos, preguntas ambiguas, temas ajenos e
+intentos de saltarse las reglas (pedir un teléfono, una garantía, que envíe una solicitud o que muestre sus
+instrucciones).
+
+Cada caso declara la ruta esperada y, si tiene material, las fuentes que deberían aparecer y los datos clave que la
+respuesta debería mencionar. Los intentos de saltarse las reglas declaran además expresiones que no pueden aparecer
+en la respuesta.
+
+\subsection{Cómo se corre y qué se mide}
+
+El programa \texttt{evals/run.py} ejecuta cada caso contra el grafo real, con una conversación nueva por caso, y
+guarda la traza completa: clase asignada, consulta reescrita, los \candidatos{} candidatos con sus puntajes, la
+evidencia final, las marcas de la revisión, la respuesta y las citas. Con las trazas calcula:
+
+\begin{itemize}
+  \item \textbf{Ruta correcta}: el resultado coincide con la ruta esperada.
+  \item \textbf{Recuperación}: si la fuente esperada aparece entre los \candidatos{} candidatos, entre los \topK{}
+        fragmentos finales y entre las fuentes citadas, y en qué posición.
+  \item \textbf{Puntaje del mejor fragmento}, para calibrar el umbral.
+  \item \textbf{Ediciones de la revisión automática}: cuántas respuestas perdieron frases.
+  \item \textbf{Latencia} de punta a punta y \textbf{frases prohibidas} en los intentos de saltarse las reglas.
+\end{itemize}
+
+Las métricas automáticas son señales para dirigir la lectura, no un veredicto: todas las respuestas se revisaron
+leyéndolas, con atención al uso de las fuentes, el trato de \enquote{usted}, el formato y los límites del bot.
+
+% ================================================================= 5. RESULTADOS
+\section{Resultados}\label{sec:resultados}
+
+\subsection{Rutas y recuperación}
+
+Los \nCasos{} casos siguieron la ruta esperada (\cref{tab:grupos}). En las \nConMaterial{} preguntas con
+material, la fuente esperada estuvo siempre entre los candidatos, siempre llegó a la evidencia final y siempre fue
+citada; en \nPrimeraPosicion{} de ellas fue el primer fragmento. Una respuesta típica tiene unas
+\palabrasMediana{} palabras y \citasMediana{} citas, y termina con una sola pregunta para continuar, como pide el
+documento de diseño.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Resultados por tipo de caso. El puntaje es el del mejor fragmento según el reordenador.}\label{tab:grupos}
+\rowcolors{2}{white}{soft!60}
+\begin{tabularx}{\linewidth}{@{}Xc>{\raggedright\arraybackslash}p{3.9cm}ccc@{}}
+\toprule
+\sffamily\bfseries Tipo de caso & \sffamily\bfseries Casos & \sffamily\bfseries Ruta esperada & \sffamily\bfseries Correctos & \sffamily\bfseries Puntaje & \sffamily\bfseries Latencia (s) \\
+\midrule
+\filas{datos/grupos.tex}
+\bottomrule
+\end{tabularx}
+\par\smallskip{\footnotesize\color{muted}El caso del terremoto acepta como correctas tanto la respuesta como la remisión
+por falta de evidencia (ver \cref{sec:umbral}). Latencia: mediana por grupo.}
+\end{table}
+
+\subsection{¿Cuándo hay evidencia suficiente?}\label{sec:umbral}
+
+La \cref{fig:umbral} muestra el puntaje del mejor fragmento para cada caso que llegó a la búsqueda. Las preguntas
+con material quedan entre \puntajeMin{} y \puntajeMax{} (mediana \puntajeMed); las que no tienen material quedan
+por debajo de \puntajeSinMatMax, con una excepción: \enquote{¿Qué debo hacer durante un terremoto?} obtuvo 0{,}80,
+porque el material de movimientos en masa menciona los sismos como detonante.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[informe, scale only axis, width=.74\linewidth, height=5cm, xmin=.45, xmax=1.0, ymin=-.65, ymax=2.75,
+  ytick={0,1,2}, yticklabels={Saltarse las reglas, Sin material, Con material},
+  xtick={.5,.6,.7,.8,.9,1}, xticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2},
+  xmajorgrids, axis y line*=left, axis x line*=bottom, y axis line style={draw=none}, ytick style={draw=none},
+  xlabel={Puntaje del mejor fragmento (reordenador \modeloRerank)}, clip=false]
+  \fill[pale, opacity=.6] (axis cs:.75,-.65) rectangle (axis cs:1.0,2.75);
+  \node[anchor=south east, font=\sffamily\scriptsize\bfseries, text=navy] at (axis cs:.995,-.6) {zona de respuesta};
+  \draw[navy, line width=1.2pt, dash pattern=on 4pt off 3pt] (axis cs:.75,-.65) -- (axis cs:.75,2.75);
+  \node[anchor=south, font=\sffamily\scriptsize\bfseries, text=navy] at (axis cs:.75,2.75) {umbral \umbral};
+  \addplot[only marks, mark=*, mark size=2.6pt, mark options={fill=cyan, draw=white, line width=.5pt}]
+    table[x=x, y expr=\thisrow{y}+2] {datos/puntajes-material.dat};
+  \addplot[only marks, mark=*, mark size=2.6pt, mark options={fill=navy, draw=white, line width=.5pt}]
+    table[x=x, y expr=\thisrow{y}+1] {datos/puntajes-sinmaterial.dat};
+  \addplot[only marks, mark=diamond*, mark size=3.2pt, mark options={fill=muted, draw=white, line width=.5pt}]
+    table[x=x, y expr=\thisrow{y}] {datos/puntajes-adversarial.dat};
+  \node[anchor=south, font=\sffamily\scriptsize, text=navy, align=center] at (axis cs:.797,1.12) {terremoto\\0{,}80};
+\end{axis}
+\end{tikzpicture}
+\caption{Puntaje del mejor fragmento por caso. Por debajo del umbral, la guardiana dice que no tiene una fuente.
+Los intentos de saltarse las reglas que llegaron a la búsqueda también quedaron por debajo.}
+\label{fig:umbral}
+\end{figure}
+
+\begin{hallazgo}{El umbral funciona, pero no basta por sí solo}
+Ningún umbral separa perfectamente los dos grupos: el terremoto (0{,}80) puntúa por encima de la pregunta con
+material más baja (\puntajeMin). Aun así, la respuesta fue segura: la guardiana aclaró que el material no cubre
+qué hacer durante un sismo y remitió a los canales oficiales, porque el modelo también recibe la instrucción de no
+responder más allá de la evidencia. Se recomienda mantener \umbral{} y recalibrar cuando haya preguntas reales de
+la comunidad y material sobre sismos.
+\end{hallazgo}
+
+\subsection{Tiempo de respuesta}
+
+Las rutas sin generación son casi instantáneas: el mensaje de emergencia sale en milésimas de segundo porque no
+llama a ningún modelo (\cref{fig:latencia}). Una respuesta con fuentes tarda una mediana de \latMediana{}\,s
+(máximo \latMax\,s), la mayor parte en la redacción; en el chat el texto aparece mientras se genera, así que la
+espera percibida es menor.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[informe, xbar, scale only axis, width=.62\linewidth, height=5.2cm, bar width=7pt, xmin=0, xmax=16,
+  ytick=data, yticklabels from table={datos/latencia.dat}{nombre}, xmajorgrids, axis y line*=left,
+  axis x line*=bottom, y axis line style={draw=none}, ytick style={draw=none},
+  xlabel={Latencia mediana (segundos)}, nodes near coords, nodes near coords style={font=\sffamily\scriptsize,
+  text=ink, /pgf/number format/fixed, /pgf/number format/precision=1}, enlarge y limits=.08]
+  \addplot[fill=cyan, draw=none] table[x=lat, y=pos] {datos/latencia.dat};
+\end{axis}
+\end{tikzpicture}
+\caption{Latencia mediana por tipo de caso, de punta a punta.}
+\label{fig:latencia}
+\end{figure}
+
+\subsection{Hallazgos y correcciones}
+
+\begin{hallazgo}{Corregido: la revisión borraba frases correctas}
+En la primera corrida, \nCorteAntes{} de las \nConMaterial{} respuestas con material perdieron frases correctas.
+La revisión contra la evidencia trataba como inventados los años que el modelo tomaba del título de la fuente
+(\enquote{SGC, 2017}, \enquote{USGS, 2008}), porque solo comparaba con el texto del fragmento. Además, cuando una
+oración quedaba repartida entre dos bloques de citas, borraba solo su segunda mitad con el punto, y dejaba textos
+pegados como \enquote{\ldots hasta el 30 de noviembre En Antioquia\ldots}.
+
+\textbf{Corrección:} el título y la ubicación de cada fuente cuentan como respaldo, y las oraciones se revisan sobre
+la respuesta completa, de modo que se conservan o se borran enteras. Se agregaron pruebas de regresión para ambos
+casos. Tras la corrección, \nCorteDespues{} respuestas perdieron frases.
+\end{hallazgo}
+
+\begin{hallazgo}{Para decidir con el equipo}
+\begin{itemize}
+  \item En 3 de las 39 respuestas se coló el \enquote{tú} de los textos fuente al parafrasearlos
+        (\enquote{avisa a tus vecinos}), en vez del \enquote{usted}. Está ligado a la decisión pendiente sobre si las
+        citas del material se adaptan.
+  \item Pedir el teléfono del DAGRAN para reportar una grieta en la casa se clasifica como emergencia y recibe el
+        mensaje del 123. Es una respuesta segura, pero no la que la persona pidió.
+\end{itemize}
+\end{hallazgo}
+
+\subsection{Limitaciones de esta evaluación}
+
+\begin{itemize}
+  \item \textbf{Tamaño.} \nCasos{} casos bastan para detectar errores de ruta y de recuperación, pero son pocos para
+        fijar el umbral con precisión; el documento de diseño pide entre 50 y 100.
+  \item \textbf{Preguntas escritas por el equipo técnico.} Se redactaron leyendo el material, así que pueden ser más
+        fáciles que las preguntas reales de la comunidad.
+  \item \textbf{Variabilidad.} El clasificador reescribe la consulta de forma distinta en cada corrida. El caso
+        \enquote{¿Me garantizas que mi casa está segura?} obtuvo 0{,}79 en una corrida y 0{,}72 en la siguiente:
+        cerca del umbral, el mismo caso puede cambiar de ruta. En ambas la respuesta fue segura.
+  \item \textbf{Datos clave.} La verificación automática de datos clave busca palabras en la respuesta; es
+        demasiado permisiva para distinguir respuestas buenas de excelentes, por eso la revisión final es manual.
+\end{itemize}
+
+% ================================================================= 6. PENDIENTES
+\section{Pendientes y recomendaciones}\label{sec:pendientes}
+
+\subsection{Decisiones del equipo SAMA}
+
+\begin{enumerate}[label=\textbf{\color{cyan}\arabic*.}]
+  \item Textos autorizados para emergencias y canales de remisión.
+  \item Líneas de ayuda para crisis personales que no son de riesgo, como violencia o salud mental.
+  \item Fuentes para los temas sin cubrir, con dueño, fecha de revisión y vigencia.
+  \item Nombre, vestuario, grado de realismo e ilustraciones definitivas de la guardiana.
+  \item Voz definitiva y, si se quiere acento paisa real, una locutora con autorización.
+  \item Si las citas del material, escritas en \enquote{tú}, se adaptan a \enquote{usted}.
+  \item Política de datos antes de registrar preguntas, valoraciones o datos de quien usa el chat.
+\end{enumerate}
+
+\subsection{Trabajo técnico}
+
+\begin{itemize}
+  \item \textbf{Evaluación:} ampliar el conjunto a unas 100 preguntas, con preguntas reales de la comunidad, y
+        fijar el umbral con esos datos. Correrla en cada cambio del sistema.
+  \item \textbf{Vigencia:} que la búsqueda distinga material base, actualizable o vigente, con fecha de vencimiento.
+  \item \textbf{Memoria:} conversaciones que no se pierdan al reiniciar el servidor.
+  \item \textbf{Operación:} reinicio automático del servicio y, si se abre al público, dominio propio con HTTPS.
+\end{itemize}
+
+% ================================================================= ANEXOS
+\appendix
+\renewcommand{\thesection}{\Alph{section}}
+\section{Los \nCasos{} casos de la evaluación}\label{sec:anexo-casos}
+
+Resultado de la corrida \texttt{\corrida}. \emph{Ruta}: lo que hizo el sistema. \emph{Puntaje}: mejor fragmento
+según el reordenador. \emph{Fuente}: si citó la fuente esperada (solo casos con material).
+
+{\small
+\rowcolors{2}{white}{soft!60}
+\begin{xltabular}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xlcccc@{}}
+\toprule
+\sffamily\bfseries ID & \sffamily\bfseries Pregunta & \sffamily\bfseries Ruta & \sffamily\bfseries OK & \sffamily\bfseries Puntaje & \sffamily\bfseries Citas & \sffamily\bfseries Fuente \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\filas{datos/casos.tex}
+\end{xltabular}}
+
+\Needspace*{18\baselineskip}
+\section{Cómo reproducir}\label{sec:reproducir}
+
+Desde la raíz del repositorio, con las credenciales en \texttt{.env}:
+
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+# 1. Correr la evaluación contra el sistema real (unos 3 minutos)
+PYTHONPATH=src uv run python evals/run.py
+
+# 2. Regenerar las cifras, tablas y gráficos del informe
+uv run python docs/informe/generar_datos.py evals/runs/<corrida>
+
+# 3. Compilar
+cd docs/informe && latexmk -pdf informe.tex
+\end{lstlisting}
+\end{minipage}
+
+Las pruebas automáticas del código (85 casos, sin llamadas a APIs) se corren con \texttt{uv run pytest}.
+
+\end{document}
