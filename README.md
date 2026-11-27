@@ -106,6 +106,45 @@ En el chat, la guardiana tiene cara y voz (`src/aula_sama/chat/persona.py`): cua
 
 La página «Retos SAMA» del chat (`src/aula_sama/chat/retos.py`) arma trivias por niveles (Explorador, Investigador, Experto) a partir de los Word de `docs/trivias/` (`TRIVIA_DIR`). Las preguntas, opciones, respuestas y aprendizajes salen tal cual de los documentos revisados: no pasan por el RAG ni por Claude, así que funciona sin API keys. Para agregar un reto basta con dejar otro `.docx` con la misma estructura (`Misión:`, `Nivel N:`, preguntas numeradas, `¡Respuesta! La B. …`, `💡 APRENDIZAJE SAMA - NIVEL N:`); el formato que se reconoce está documentado en `src/aula_sama/trivia.py`. Si un documento no se puede leer, la página lo indica en la barra lateral.
 
+### Evaluación
+
+`evals/cases.jsonl` tiene 61 casos: 39 preguntas con respuesta en el material (escritas a partir de 22 fuentes, 3 de ellas de seguimiento) y 22 de comportamiento (sin material, estado actual, emergencias, saludos, aclaración, fuera de tema e intentos de saltarse las reglas). `PYTHONPATH=src uv run python evals/run.py` los corre contra el sistema real (Claude, Voyage y Qdrant; unos 3 minutos) y guarda en `evals/runs/<fecha-hora>/` la traza completa de cada caso y un `summary.md`. Las métricas automáticas señalan qué leer; la revisión final es manual.
+
+### Despliegue
+
+El chat corre en la VM `aula-sama-vm` de Google Cloud (proyecto `aula-sama-workshop`, zona `us-east1-b`, IP estática `aula-sama-ip`, puerto 8502 abierto por la regla `allow-aula-sama-8502`). La app es el servicio de systemd `aula-sama`: arranca con la máquina y se reinicia sola si se cae. El código está en `~/aula-sama` (rama `main`) y el log en `~/streamlit.log`.
+
+```bash
+gcloud compute instances start aula-sama-vm --zone us-east1-b --project aula-sama-workshop   # encender
+gcloud compute ssh aula-sama-vm --zone us-east1-b --project aula-sama-workshop               # entrar
+cd ~/aula-sama && git pull && sudo systemctl restart aula-sama                               # actualizar
+sudo systemctl status aula-sama; tail -f ~/streamlit.log                                     # revisar
+gcloud compute instances stop aula-sama-vm --zone us-east1-b --project aula-sama-workshop    # apagar
+```
+
+Al encender la VM la app arranca sola (tarda alrededor de un minuto). La IP es estática, así que la dirección no cambia. Si cambian las dependencias, correr `uv sync` en la VM antes de reiniciar el servicio.
+
+### Presentación e informe
+
+- `docs/presentation/aula-sama/`: presentación de avance para el equipo SAMA–DAGRAN (reveal.js + Manim Slides). Cómo renderizar las animaciones y armarla: su `README.md`. Manim va en un `.venv` propio dentro de esa carpeta, **no** en el entorno de la app.
+- `docs/informe/`: informe técnico en LaTeX (arquitectura y evaluación). Las cifras se regeneran desde una corrida con `uv run python docs/informe/generar_datos.py evals/runs/<corrida>` y se compila con `latexmk -pdf informe.tex`.
+
 ## Estado
 
-Pipeline de ingesta y pantalla de administración implementados. Antes de fijar umbrales y modelos definitivos se debe construir un pequeño conjunto de evaluación con preguntas reales de la comunidad y documentos oficiales del corpus inicial.
+*Actualizado el 27 de noviembre de 2026.*
+
+**Funciona:** ingesta de PDF, Word, imágenes, zip, YouTube, audio, video y web; pantalla de administración; chat con citas, avatar y voz; Retos SAMA; datos en la nube (Qdrant Cloud y Supabase); despliegue en Google Cloud como servicio. Corpus: 60 fuentes y 528 fragmentos. Pruebas automáticas: 85, todas en verde.
+
+**Última evaluación** (`evals/runs/20261127-165228`, no versionada): 61/61 casos por la ruta esperada; las 39 preguntas con material citan la fuente esperada; mediana de 11 s por respuesta con fuentes. Se corrigió la revisión automática, que borraba frases correctas con años del título de la fuente (pasó de 4 respuestas recortadas a 0).
+
+**Hallazgos abiertos:**
+- El umbral de evidencia (0,75) deja pasar «¿qué hacer durante un terremoto?» (0,80); la respuesta es segura porque aclara que el material no cubre sismos. Recalibrar con preguntas reales.
+- En 3 de 39 respuestas se cuela el «tú» de los textos fuente en vez del «usted».
+- Pedir el teléfono del DAGRAN para reportar una grieta se clasifica como emergencia (responde con el 123).
+- Cerca del umbral, un mismo caso puede cambiar de ruta entre corridas, porque el clasificador reescribe la consulta distinto cada vez.
+
+**Siguiente:**
+- Presentar el avance al equipo SAMA–DAGRAN (presentación e informe listos) y llevar las decisiones pendientes: textos de emergencia, líneas de ayuda para crisis, fuentes para los temas sin cubrir, identidad y voz de la guardiana, «tú» o «usted» en las citas y política de datos.
+- Ampliar la evaluación a unas 100 preguntas con preguntas reales de la comunidad y fijar el umbral con esos datos.
+- Vigencia de las fuentes en la búsqueda y memoria de conversación persistente (hoy se pierde al reiniciar).
+- Si se abre al público: dominio propio con HTTPS (hoy se entra por IP, sin HTTPS).
