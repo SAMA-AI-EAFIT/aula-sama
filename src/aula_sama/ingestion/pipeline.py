@@ -171,7 +171,7 @@ def _ingest(
             )
             n = indexer.upsert(chunks, meta, doc.source_type, source.uri)
             indexer.delete_source(source_id, keep_version=version_no)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 — se registra como versión fallida
             version.status, version.error = "failed", f"{exc.__class__.__name__}: {exc}"
             db.commit()
             return IngestResult(source_id, version_no, "failed", error=version.error)

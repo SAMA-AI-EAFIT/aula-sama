@@ -23,13 +23,13 @@ from pathlib import Path
 
 LETTERS = "ABCDEFGH"
 
-_MISSION = re.compile(r"^Misi[oó]n\s*:\s*(.+)$", re.I)
-_LEVEL = re.compile(r"^Nivel\s+(\d+)\s*:\s*(.+)$", re.I)
-_LEARNING = re.compile(r"^💡?\s*APRENDIZAJE SAMA\s*-?\s*NIVEL\s*\d+\s*:?\s*(.*)$", re.I)
+_MISSION = re.compile(r"^Misi[oó]n\s*:\s*(.+)$", re.IGNORECASE)
+_LEVEL = re.compile(r"^Nivel\s+(\d+)\s*:\s*(.+)$", re.IGNORECASE)
+_LEARNING = re.compile(r"^💡?\s*APRENDIZAJE SAMA\s*-?\s*NIVEL\s*\d+\s*:?\s*(.*)$", re.IGNORECASE)
 _QUESTION = re.compile(r"^(\d{1,2})\s*[.)]\s*(.+)$")
 _OPTION = re.compile(r"^([A-Ha-h])\s*[.)]\s*(.+)$")
 _INLINE_OPTION = re.compile(r"(?:^|(?<=[\s?.!:”\"]))([A-H])\.\s")
-_ANSWER = re.compile(r"^¡\s*Respuesta\s*!\s*(.*)$", re.I)
+_ANSWER = re.compile(r"^¡\s*Respuesta\s*!\s*(.*)$", re.IGNORECASE)
 _ANSWER_LETTERS = re.compile(r"\b(?:La|Las respuestas?|Respuestas?)\s+([A-H](?:\s*(?:,|y|e)\s*[A-H])*)\b")
 
 
@@ -108,7 +108,7 @@ def _correct(answer: str, options: list[str]) -> list[int]:
         idx = [LETTERS.index(c) for c in re.findall(r"[A-H]", m.group(1))]
         return [i for i in idx if i < len(options)]
     # «¡Mito! Muchos diapiros…» sin letra: se busca la opción que empieza por esa palabra
-    if m := re.match(r"^¡\s*(Mito|Realidad)\s*!", answer, re.I):
+    if m := re.match(r"^¡\s*(Mito|Realidad)\s*!", answer, re.IGNORECASE):
         word = m.group(1).lower()
         return [i for i, o in enumerate(options) if o.lower().startswith(word)]
     return []
@@ -189,6 +189,6 @@ def load_retos(folder: str | Path) -> tuple[list[Reto], dict[str, str]]:
             continue
         try:
             retos.append(parse_reto(path.read_bytes(), slug=path.stem))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 — un reto dañado no debe ocultar los demás
             errors[path.name] = str(exc)
     return retos, errors

@@ -210,12 +210,12 @@ def images_digest(images: list[tuple[str, bytes]]) -> str:
 
 def images_archive(images: list[tuple[str, bytes]]) -> bytes:
     """Empaqueta las imágenes originales en un zip para archivarlas como un solo objeto."""
-    out = tempfile.SpooledTemporaryFile()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as zf:
-        for name, data in images:
-            zf.writestr(zipfile.ZipInfo(Path(name).name, date_time=(2000, 1, 1, 0, 0, 0)), data)
-    out.seek(0)
-    return out.read()
+    with tempfile.SpooledTemporaryFile() as out:
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as zf:
+            for name, data in images:
+                zf.writestr(zipfile.ZipInfo(Path(name).name, date_time=(2000, 1, 1, 0, 0, 0)), data)
+        out.seek(0)
+        return out.read()
 
 
 def read_zip_images(data: bytes) -> tuple[dict[str, list[tuple[str, bytes]]], list[str]]:
@@ -344,8 +344,8 @@ def _docx_paragraph(p) -> str:
     return text
 
 
-_OLD_VERSION_HEADER = re.compile(r"\b(actual|anterior|vigente|versi[oó]n anterior)\b", re.I)
-_EDITORIAL_NOTE = re.compile(r"^\s*nota\s*:", re.I)
+_OLD_VERSION_HEADER = re.compile(r"\b(actual|anterior|vigente|versi[oó]n anterior)\b", re.IGNORECASE)
+_EDITORIAL_NOTE = re.compile(r"^\s*nota\s*:", re.IGNORECASE)
 
 
 def _docx_version_table(table) -> str | None:

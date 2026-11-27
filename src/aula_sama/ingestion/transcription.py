@@ -5,6 +5,7 @@ en ventanas de ~90 s y cada ventana se transcribe por separado: el inicio/fin de
 la ventana es el timestamp de su texto, suficiente para citar un minuto del video.
 """
 
+import itertools
 import re
 import subprocess
 import tempfile
@@ -101,7 +102,7 @@ def _windows(duration: float, silences: list[float]) -> list[tuple[float, float]
         cuts.append(cut)
         last = cut
     bounds = [0.0, *cuts, duration]
-    return list(zip(bounds[:-1], bounds[1:]))
+    return list(itertools.pairwise(bounds))
 
 
 def _keywords(terms: list[str]) -> list[str]:
@@ -122,7 +123,7 @@ def ffmpeg_exe() -> str:
 
 
 def _ffmpeg(*args: str) -> str:
-    proc = subprocess.run([ffmpeg_exe(), "-hide_banner", "-nostdin", *args], capture_output=True, text=True)
+    proc = subprocess.run([ffmpeg_exe(), "-hide_banner", "-nostdin", *args], capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise TranscriptionError(f"ffmpeg falló: {proc.stderr[-500:]}")
     return proc.stderr

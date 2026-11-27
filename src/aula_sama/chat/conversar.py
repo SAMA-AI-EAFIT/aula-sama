@@ -45,7 +45,7 @@ def render_voice(i: int, msg: dict) -> None:
             with st.spinner("Generando audio…"):
                 msg["audio"] = persona.synthesize(msg["content"])
             msg["autoplay"] = True
-        except Exception:
+        except Exception:  # noqa: BLE001 — el audio es opcional
             st.caption("No pude generar el audio en este momento.")
     if msg.get("audio"):
         st.audio(msg["audio"], format="audio/mp3", autoplay=msg.pop("autoplay", False))
@@ -135,7 +135,7 @@ if prompt:
                     placeholder.markdown(streamed + "▌")
                 elif mode == "values":
                     state = chunk
-        except Exception as exc:  # error de red o de API: nunca dejar a la persona sin la ruta de emergencia
+        except Exception as exc:  # noqa: BLE001 — error de red o de API: nunca dejar a la persona sin la ruta de emergencia
             add_answer(prompts.SERVICE_UNAVAILABLE_MESSAGE, "seria", trace={"error": repr(exc)})
             st.rerun()
 

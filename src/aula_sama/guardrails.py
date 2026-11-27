@@ -30,8 +30,10 @@ _EMERGENCY_PATTERNS = [
     r"\b(esta|estan) sonando\b.*\b(alarma|sirena)", r"\b(alarma|sirena)s? (esta |estan )?sonando\b",
     r"\bsono (la|una) (alarma|sirena)\b",
     r"\bse (esta|estan) (creciendo|desbordando|inundando|cayendo|viniendo|derrumbando|deslizando|quemando)\b",
-    r"\bse (crecio|desbordo|vino|derrumbo|cayo|desplomo|hundio)\b.*\b(rio|quebrada|montana|loma|ladera|"
-    r"barranco|talud|tierra|lodo|casa|vivienda|puente|muro|pared)\b",
+    (
+        r"\bse (crecio|desbordo|vino|derrumbo|cayo|desplomo|hundio)\b.*\b(rio|quebrada|montana|loma|ladera|"
+        r"barranco|talud|tierra|lodo|casa|vivienda|puente|muro|pared)\b"
+    ),
     r"\b(el agua|el lodo|la creciente) (se esta metiendo|esta entrando|entro|se metio)\b",
     r"\b(la|mi) (casa|vivienda|pared|piso) (se esta|esta) (agrietando|rajando|hundiendo|cayendo)\b",
     r"\bhay (un )?(incendio|fuego|humo) (cerca|en mi|en el barrio|en la vereda)\b",

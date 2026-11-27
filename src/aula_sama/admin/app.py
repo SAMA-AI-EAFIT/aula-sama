@@ -80,7 +80,7 @@ def show_result(label: str, run) -> None:
         except ParseError as exc:
             status.update(label=f"{label}: {exc}", state="error")
             return
-        except Exception as exc:  # errores de red/BD: mostrarlos en vez de romper la página
+        except Exception as exc:  # noqa: BLE001 — errores de red/BD: mostrarlos en vez de romper la página
             status.update(label=f"{label}: error inesperado", state="error")
             st.exception(exc)
             return
@@ -130,7 +130,7 @@ def tab_upload() -> None:
         for z in zips:
             with st.status(f"Procesando {z.name}…", expanded=True) as status:
                 try:
-                    results, skipped = pipeline.ingest_zip(z.getvalue(), SourceMetadata(**{**meta.__dict__}))
+                    results, skipped = pipeline.ingest_zip(z.getvalue(), SourceMetadata(**meta.__dict__))
                 except ParseError as exc:
                     status.update(label=f"{z.name}: {exc}", state="error")
                     continue
@@ -144,9 +144,9 @@ def tab_upload() -> None:
                     label=f"{z.name}: {len(results)} fuentes" + (f", {failed} con error" if failed else ""),
                     state="error" if failed else "complete",
                 )
+        single = len(files) == 1
         for f in others:
-            m = SourceMetadata(**{**meta.__dict__})
-            single = len(files) == 1
+            m = SourceMetadata(**meta.__dict__)
             m.title = (meta.title if single else "") or f.name.rsplit(".", 1)[0]
             show_result(f.name, lambda f=f, m=m: pipeline.ingest_upload(f.getvalue(), f.name, m, source_id if single else None))
 
@@ -161,7 +161,7 @@ def tab_links() -> None:
     lines = [u.strip() for u in urls.splitlines() if u.strip()]
     if st.button("Ingestar enlaces", type="primary", disabled=not lines):
         for url in lines:
-            m = SourceMetadata(**{**meta.__dict__})
+            m = SourceMetadata(**meta.__dict__)
             single = len(lines) == 1
             if not single:
                 m.title = ""
@@ -221,7 +221,7 @@ def tab_search() -> None:
         return
     try:
         points = Indexer().search(query)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — mostrar el error en la página
         st.exception(exc)
         return
     for p in points:

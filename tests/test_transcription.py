@@ -1,3 +1,4 @@
+import itertools
 import subprocess
 from types import SimpleNamespace
 
@@ -14,7 +15,7 @@ def test_windows_cut_at_nearest_silence():
     assert windows[0] == (0.0, 88.0)
     assert windows[-1][1] == 400.0
     assert all(b - a <= MAX_WINDOW for a, b in windows)
-    assert all(w1[1] == w2[0] for w1, w2 in zip(windows, windows[1:]))
+    assert all(w1[1] == w2[0] for w1, w2 in itertools.pairwise(windows))
 
 
 def test_windows_without_silences_fall_back_to_fixed_cuts():
