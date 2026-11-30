@@ -105,7 +105,7 @@ Las duraciones son estimaciones gruesas para una persona; se ajustan cuando el e
 
 - Se presenta con el piloto actual (`main`), la presentación y el informe técnico.
 - Se recogen en el taller las decisiones del equipo SAMA y las respuestas a las preguntas abiertas de este documento.
-- Al encender la VM, verificar que la app arrancó sola (`curl http://104.196.34.76:8502/_stcore/health`).
+- Al encender la VM, verificar que la app arrancó sola (`curl http://104.196.34.76/_stcore/health`).
 
 ### Fase 1 · API v1 (rama `feat/api`, unas 2 semanas)
 
