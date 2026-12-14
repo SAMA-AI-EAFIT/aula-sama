@@ -1,0 +1,19 @@
+# Servicio systemd del chat. Se instala como /etc/systemd/system/aula-sama.service.
+# Streamlit escucha solo en 127.0.0.1:8502; Caddy (deploy/Caddyfile) lo publica por HTTPS.
+[Unit]
+Description=Aula SAMA - chat de la guardiana virtual (Streamlit)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=jdmartinev
+WorkingDirectory=/home/jdmartinev/aula-sama
+Environment=HOME=/home/jdmartinev
+ExecStart=/home/jdmartinev/.local/bin/uv run --frozen streamlit run src/aula_sama/chat/app.py --server.port 8502 --server.address 127.0.0.1 --server.headless true
+Restart=always
+RestartSec=5
+StandardOutput=append:/home/jdmartinev/streamlit.log
+StandardError=append:/home/jdmartinev/streamlit.log
+
+[Install]
+WantedBy=multi-user.target

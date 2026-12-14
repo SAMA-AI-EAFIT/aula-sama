@@ -41,6 +41,7 @@ class LocalStorage:
 class S3Storage:
     def __init__(self, settings: Settings):
         import boto3
+        from botocore.config import Config
 
         self.bucket = settings.s3_bucket
         self.client = boto3.client(
@@ -49,6 +50,8 @@ class S3Storage:
             aws_access_key_id=settings.s3_access_key_id,
             aws_secret_access_key=settings.s3_secret_access_key,
             region_name=settings.s3_region,
+            # GCS (API compatible con S3) rechaza los checksums CRC que boto3 agrega por defecto
+            config=Config(request_checksum_calculation="when_required", response_checksum_validation="when_required"),
         )
 
     def put(self, key: str, data: bytes) -> str:

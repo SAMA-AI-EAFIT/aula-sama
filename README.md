@@ -71,15 +71,20 @@ Ingesta por línea de comandos (útil para cargas en lote):
 uv run aula-sama-ingest corpus/*.pdf --publisher DAGRAN --hazard inundacion
 uv run aula-sama-ingest "https://www.youtube.com/watch?v=..." --title "Charla SIATA"
 uv run aula-sama-ingest docs/documentos_tecnicos/*.docx --publisher DAGRAN
+uv run aula-sama-ingest charlas/*.pptx --publisher EAFIT                    # requiere LibreOffice
+uv run aula-sama-ingest piezas/*.pdf --estimate                             # páginas que irían a Claude, sin ingerir
 ```
+
+Las páginas gráficas de un PDF (afiches, tarjetas, mapas, portadillas con poco texto) se renderizan y se describen con Claude; las de texto siguen por pymupdf4llm/OCR. `--pdf-vision all|off` fuerza todas o ninguna. Un PDF corto (≤ 12 páginas) en formato que no es carta/A4/oficio se trata entero como pieza gráfica.
 
 ### Trabajo en varios equipos
 
 El código se sincroniza con git; **los datos no**. Con `docker compose` cada equipo tiene su propio Qdrant, PostgreSQL y `data/storage`. Para compartir el corpus, apuntar `.env` en ambos equipos a los mismos servicios gestionados:
 
 - `QDRANT_URL` / `QDRANT_API_KEY` → Qdrant Cloud.
-- `DATABASE_URL` → PostgreSQL gestionado (p. ej. Supabase o Neon).
-- `STORAGE_BACKEND=s3` + `S3_*` → bucket S3-compatible (p. ej. Supabase Storage o Cloudflare R2).
+- `DATABASE_URL` → PostgreSQL gestionado. En uso: Cloud SQL `aula-sama-db` (Postgres 16, `us-east1`, proyecto `aula-sama-workshop`; base y usuario `aula_sama`, `?sslmode=require`), con copias diarias y protección contra borrado. Solo acepta conexiones de las IP autorizadas: si cambias de red, agrega la nueva con `gcloud sql instances patch aula-sama-db --authorized-networks=IP1/32,IP2/32 --project aula-sama-workshop` (la lista se reemplaza completa). Reemplazó a Supabase, que pausaba el proyecto tras una semana sin uso; el registro se reconstruyó el 2026-12-10 desde Qdrant y el bucket.
+- `QDRANT_URL` → con `:443` explícito: sin puerto el cliente usa el 6333, que bloquean algunas redes (p. ej. la de la universidad).
+- `STORAGE_BACKEND=s3` + `S3_*` → bucket S3-compatible. En uso: Google Cloud Storage `gs://aula-sama-workshop-sources` (`us-east1`, privado), con `S3_ENDPOINT_URL=https://storage.googleapis.com`, `S3_REGION=auto` y una clave HMAC de la cuenta de servicio `aula-sama-storage`, que solo tiene acceso a ese bucket. Supabase Storage (gratis) no alcanza: 1 GB en total y 50 MB por archivo.
 
 Retomar en otro equipo con el corpus en la nube (no hace falta Docker ni `data/`):
 
@@ -94,7 +99,7 @@ Para pasar a la nube lo ya ingerido sin reingestar: con los contenedores locales
 
 ### Pipeline de ingesta
 
-`src/aula_sama/ingestion/`: registro de fuente → snapshot del original → parse (PDF con `pymupdf4llm` y OCR automático en páginas sin texto; Word con `python-docx` en orden de lectura —subtítulos, listas, tablas, cambios con control aceptados— y sus figuras descritas con Claude (visión) en su posición; YouTube con sus subtítulos o, si no tiene, audio vía `yt-dlp` transcrito con OpenAI `gpt-transcribe` en ventanas cortadas en silencios para conservar timestamps; archivos de audio/video igual; imágenes e infografías convertidas a Markdown con Claude (visión), en orden de lectura y con descripción de mapas/colores; un zip crea una fuente por carpeta; web con `trafilatura`) → chunking estructural (~650 tokens, respetando encabezados y conservando página o timestamps) → embeddings Voyage (`input_type="document"`) + BM25 sparse (`fastembed`) → upsert en Qdrant con IDs deterministas. Reingestar un original idéntico no hace nada; uno modificado crea una versión nueva y reemplaza sus chunks.
+`src/aula_sama/ingestion/`: registro de fuente → snapshot del original → parse (PDF con `pymupdf4llm` y OCR automático en páginas sin texto, salvo las páginas gráficas (poco texto y mucha imagen o dibujo, que no sean un escaneo de prosa), que se renderizan y se describen con Claude (visión); PowerPoint se imprime a PDF con LibreOffice y cada diapositiva se describe con Claude; Word con `python-docx` en orden de lectura —subtítulos, listas, tablas, cambios con control aceptados— y sus figuras descritas con Claude (visión) en su posición; YouTube con sus subtítulos o, si no tiene, audio vía `yt-dlp` transcrito con OpenAI `gpt-transcribe` en ventanas cortadas en silencios para conservar timestamps; archivos de audio/video igual; imágenes e infografías convertidas a Markdown con Claude (visión), en orden de lectura y con descripción de mapas/colores; un zip crea una fuente por carpeta; web con `trafilatura`) → chunking estructural (~650 tokens, respetando encabezados y conservando página o timestamps) → embeddings Voyage (`input_type="document"`) + BM25 sparse (`fastembed`) → upsert en Qdrant con IDs deterministas. Reingestar un original idéntico no hace nada; uno modificado crea una versión nueva y reemplaza sus chunks.
 
 ### Flujo de respuesta (chat)
 
@@ -112,7 +117,7 @@ La página «Retos SAMA» del chat (`src/aula_sama/chat/retos.py`) arma trivias 
 
 ### Despliegue
 
-El chat corre en la VM `aula-sama-vm` de Google Cloud (proyecto `aula-sama-workshop`, zona `us-east1-b`, IP estática `aula-sama-ip` = `104.196.34.76`, puerto 80 abierto por la regla `allow-aula-sama-80`; Streamlit escucha directamente en el 80 gracias a `AmbientCapabilities=CAP_NET_BIND_SERVICE` en el servicio). La app es el servicio de systemd `aula-sama`: arranca con la máquina y se reinicia sola si se cae. El código está en `~/aula-sama` (rama `main`) y el log en `~/streamlit.log`.
+El chat corre en la VM `aula-sama-vm` de Google Cloud (proyecto `aula-sama-workshop`, zona `us-east1-b`, IP estática `aula-sama-ip` = `104.196.34.76`, dominio `aulasama.thelabsoft.com` con un registro A a esa IP; puertos 80 y 443 abiertos por las reglas `allow-aula-sama-80` y `allow-aula-sama-443`). La app es el servicio de systemd `aula-sama` (`deploy/aula-sama.service`), que escucha solo en `127.0.0.1:8502`; delante está **Caddy** (`deploy/Caddyfile`, instalado en `/etc/caddy/Caddyfile`), que sirve el chat por HTTPS con un certificado de Let's Encrypt que obtiene y renueva solo, redirige HTTP a HTTPS y manda a quien entre por la IP al dominio. Ambos servicios arrancan con la máquina y se reinician solos si se caen. Para cambiar la configuración de Caddy: editar `deploy/Caddyfile`, copiarlo a `/etc/caddy/Caddyfile` y correr `sudo systemctl reload caddy`; su log está en `/var/log/caddy/aulasama.log`. El puerto 80 debe seguir abierto: Let's Encrypt lo usa para renovar el certificado. El código está en `~/aula-sama` (rama `main`) y el log en `~/streamlit.log`.
 
 ```bash
 gcloud compute instances start aula-sama-vm --zone us-east1-b --project aula-sama-workshop   # encender
@@ -122,7 +127,7 @@ sudo systemctl status aula-sama; tail -f ~/streamlit.log                        
 gcloud compute instances stop aula-sama-vm --zone us-east1-b --project aula-sama-workshop    # apagar
 ```
 
-El servicio está habilitado para arrancar con la máquina y se verificó que se recupera solo si el proceso se cae y que arranca solo al encender la VM (responde en unos 30 s; probado el 2026-11-28). El chat queda en `http://104.196.34.76` (puerto 80, para que pase por firewalls como el de la universidad, que bloquean el 8502 y el 22); la IP está reservada en el proyecto, así que no cambia al apagar y encender la VM, y se conserva aunque se borre la VM (para dársela a una nueva: `gcloud compute instances create ... --address aula-sama-ip`). Mientras esté reservada tiene un costo pequeño por hora; si ya no se necesita, liberarla con `gcloud compute addresses delete aula-sama-ip --region us-east1 --project aula-sama-workshop`. Tras encenderla, comprobar con `curl http://104.196.34.76/_stcore/health` (debe responder `ok`); si no, entrar por SSH y correr `sudo systemctl status aula-sama`. Si cambian las dependencias, correr `uv sync` en la VM antes de reiniciar el servicio.
+El servicio está habilitado para arrancar con la máquina y se verificó que se recupera solo si el proceso se cae y que arranca solo al encender la VM (responde en unos 30 s; probado el 2026-11-28). El chat queda en **https://aulasama.thelabsoft.com** (usa solo los puertos 80 y 443, que pasan por firewalls como el de la universidad, donde están bloqueados el 8502 y el 22); la IP está reservada en el proyecto, así que no cambia al apagar y encender la VM, y se conserva aunque se borre la VM (para dársela a una nueva: `gcloud compute instances create ... --address aula-sama-ip`). Mientras esté reservada tiene un costo pequeño por hora; si ya no se necesita, liberarla con `gcloud compute addresses delete aula-sama-ip --region us-east1 --project aula-sama-workshop`. Tras encenderla, comprobar con `curl https://aulasama.thelabsoft.com/_stcore/health` (debe responder `ok`); si no, entrar por SSH y correr `sudo systemctl status aula-sama caddy`. Si se cambia la IP de la VM, hay que actualizar el registro A del dominio y la redirección por IP del `Caddyfile`. Si cambian las dependencias, correr `uv sync` en la VM antes de reiniciar el servicio.
 
 ### Presentación e informe
 
@@ -133,7 +138,7 @@ El servicio está habilitado para arrancar con la máquina y se verificó que se
 
 *Actualizado el 27 de noviembre de 2026.*
 
-**Funciona:** ingesta de PDF, Word, imágenes, zip, YouTube, audio, video y web; pantalla de administración; chat con citas, avatar y voz; Retos SAMA; datos en la nube (Qdrant Cloud y Supabase); despliegue en Google Cloud como servicio. Corpus: 60 fuentes y 528 fragmentos. Pruebas automáticas: 85, todas en verde.
+**Funciona:** ingesta de PDF, Word, PowerPoint, imágenes, zip, YouTube, audio, video y web; pantalla de administración; chat con citas, avatar y voz; Retos SAMA; datos en la nube (Qdrant Cloud, PostgreSQL en Cloud SQL y originales en Google Cloud Storage); despliegue en Google Cloud como servicio. Corpus: 60 fuentes y 528 fragmentos. Pruebas automáticas: 85, todas en verde.
 
 **Última evaluación** (`evals/runs/20261127-165228`, no versionada): 61/61 casos por la ruta esperada; las 39 preguntas con material citan la fuente esperada; mediana de 11 s por respuesta con fuentes. Se corrigió la revisión automática, que borraba frases correctas con años del título de la fuente (pasó de 4 respuestas recortadas a 0).
 
@@ -147,4 +152,3 @@ El servicio está habilitado para arrancar con la máquina y se verificó que se
 - Presentar el avance al equipo SAMA–DAGRAN (presentación e informe listos) y llevar las decisiones pendientes: textos de emergencia, líneas de ayuda para crisis, fuentes para los temas sin cubrir, identidad y voz de la guardiana, «tú» o «usted» en las citas y política de datos.
 - Ampliar la evaluación a unas 100 preguntas con preguntas reales de la comunidad y fijar el umbral con esos datos.
 - Vigencia de las fuentes en la búsqueda y memoria de conversación persistente (hoy se pierde al reiniciar).
-- Si se abre al público: dominio propio con HTTPS (hoy se entra por IP, sin HTTPS).

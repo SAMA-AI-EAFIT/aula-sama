@@ -36,7 +36,13 @@ def slugify(text: str, max_len: int = 80) -> str:
     return text[:max_len].rstrip("-") or "fuente"
 
 
-def ingest_upload(data: bytes, filename: str, meta: SourceMetadata, source_id: str | None = None) -> IngestResult:
+def ingest_upload(
+    data: bytes,
+    filename: str,
+    meta: SourceMetadata,
+    source_id: str | None = None,
+    pdf_vision: parsers.PdfVision = "auto",
+) -> IngestResult:
     suffix = Path(filename).suffix.lower() or ".bin"
     if suffix in parsers.AUDIO_VIDEO_SUFFIXES:
         # Se archiva la transcripción, no el medio: los archivos de video pesan demasiado para el storage.
@@ -46,9 +52,12 @@ def ingest_upload(data: bytes, filename: str, meta: SourceMetadata, source_id: s
             return cached
         doc, transcript = parsers.parse_audio_video(data, filename, meta.municipalities)
         return _ingest(doc, transcript, ".transcript.json", meta, source_id, content_hash)
-    if suffix == ".docx" and (cached := _unchanged(source_id or meta.title or Path(filename).stem, hashlib.sha256(data).hexdigest())):
-        return cached  # las figuras de un Word se describen con Claude: no volver a pagarlas
-    return _ingest(parsers.parse_upload(data, filename), data, suffix, meta, source_id)
+    # Figuras de Word, páginas gráficas de PDF y diapositivas se describen con Claude: no volver a pagarlas
+    if suffix in (".docx", ".pdf", *parsers.OFFICE_SUFFIXES) and (
+        cached := _unchanged(source_id or meta.title or Path(filename).stem, hashlib.sha256(data).hexdigest())
+    ):
+        return cached
+    return _ingest(parsers.parse_upload(data, filename, pdf_vision), data, suffix, meta, source_id)
 
 
 def ingest_images(

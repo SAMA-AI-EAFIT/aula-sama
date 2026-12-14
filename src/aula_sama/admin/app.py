@@ -98,11 +98,12 @@ def show_result(label: str, run) -> None:
 
 def tab_upload() -> None:
     files = st.file_uploader(
-        "PDF, Markdown, texto, imágenes, zip, audio o video",
-        type=["pdf", "docx", "md", "txt", "zip", *(s.lstrip(".") for s in IMAGE_SUFFIXES + AUDIO_VIDEO_SUFFIXES)],
+        "PDF, Word, PowerPoint, Markdown, texto, imágenes, zip, audio o video",
+        type=["pdf", "docx", "pptx", "md", "txt", "zip", *(s.lstrip(".") for s in IMAGE_SUFFIXES + AUDIO_VIDEO_SUFFIXES)],
         accept_multiple_files=True,
         help=(
-            "Los PDF escaneados pasan por OCR. Las imágenes se convierten a texto con Claude (~USD 0,03 c/u). "
+            "Los PDF escaneados pasan por OCR. Las imágenes, las páginas gráficas de un PDF (afiches, mapas) y las "
+            "diapositivas de PowerPoint se convierten a texto con Claude (~USD 0,03 c/u). "
             "Un zip crea una fuente por carpeta con imágenes. El audio y el video se transcriben con OpenAI "
             "(~USD 0,27/hora)."
         ),

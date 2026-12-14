@@ -17,7 +17,7 @@ Aula SAMA funciona hoy como piloto: responde con el material de SAMA, cita sus f
 | Búsqueda híbrida, reordenador y umbral de evidencia | Una API que pueda usar otra aplicación (hoy todo pasa por Streamlit) |
 | Citas validadas contra la evidencia | Memoria de conversación persistente (hoy se pierde al reiniciar) |
 | Protecciones que no dependen del modelo (emergencias, fallas, revisión de respuestas) | HTTPS, dominio y manejo de secretos fuera del `.env` |
-| Datos en servicios gestionados (Qdrant Cloud y Supabase) | Monitoreo, alertas y presupuesto de API |
+| Datos en servicios gestionados (Qdrant Cloud, Cloud SQL y Google Cloud Storage) | Monitoreo, alertas y presupuesto de API |
 | Evaluación de 61 casos con trazas | Despliegue automático con pruebas y evaluación como requisito |
 | 85 pruebas automáticas | Datos de uso real (requiere la política de datos) |
 
@@ -29,7 +29,8 @@ flowchart LR
     J -- "HTTPS + clave de API" --> A[API Aula SAMA<br/>FastAPI en Cloud Run]
     A --> G[Grafo RAG<br/>el mismo de hoy]
     G --> Q[(Qdrant Cloud)]
-    A --> P[(Supabase<br/>PostgreSQL + archivos)]
+    A --> P[(Cloud SQL<br/>PostgreSQL)]
+    A --> S[(Google Cloud Storage<br/>archivos originales)]
     G --> M[Modelos por API<br/>Claude · Voyage · OpenAI]
     ADM[Administración<br/>Streamlit interno o Java] -- "clave de administración" --> A
 ```
@@ -105,7 +106,7 @@ Las duraciones son estimaciones gruesas para una persona; se ajustan cuando el e
 
 - Se presenta con el piloto actual (`main`), la presentación y el informe técnico.
 - Se recogen en el taller las decisiones del equipo SAMA y las respuestas a las preguntas abiertas de este documento.
-- Al encender la VM, verificar que la app arrancó sola (`curl http://104.196.34.76/_stcore/health`).
+- Al encender la VM, verificar que la app arrancó sola (`curl https://aulasama.thelabsoft.com/_stcore/health`).
 
 ### Fase 1 · API v1 (rama `feat/api`, unas 2 semanas)
 

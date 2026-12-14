@@ -81,8 +81,9 @@ def test_ocr_reads_scanned_spanish_page():
     from aula_sama.ingestion.parsers import parse_pdf
 
     text = "Señales de alerta: crecientes súbitas en la quebrada, ruido fuerte aguas arriba y agua turbia."
+    # Una página llena de prosa: así se distingue un escaneo de texto de un mapa o afiche (que va a Claude)
     page = pymupdf.open().new_page()
-    page.insert_textbox(pymupdf.Rect(72, 72, 520, 300), text, fontsize=13)
+    page.insert_textbox(pymupdf.Rect(72, 72, 520, 760), " ".join([text] * 14), fontsize=13)
     pix = page.get_pixmap(dpi=150)
     scan = pymupdf.open()
     scan.new_page(width=page.rect.width, height=page.rect.height).insert_image(page.rect, pixmap=pix)

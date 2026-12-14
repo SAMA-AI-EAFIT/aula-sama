@@ -4,12 +4,15 @@ import hashlib
 import io
 import json
 import re
+import shutil
+import subprocess
 import tempfile
 import zipfile
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 from pathlib import Path
+from typing import Literal
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -29,22 +32,139 @@ class ParseError(Exception):
     pass
 
 
-def parse_pdf(data: bytes) -> ParsedDocument:
+PdfVision = Literal["auto", "all", "off"]
+
+# Una página es "gráfica" (pieza, mapa, diapositiva) si tiene poco texto y mucho dibujo o imagen.
+# Esas páginas se renderizan y se describen con Claude: el OCR pierde el orden de lectura y lo visual.
+GRAPHIC_MAX_CHARS = 300
+GRAPHIC_MIN_IMAGE_COVER = 0.3
+GRAPHIC_MIN_DRAWINGS = 100
+PIECE_MAX_PAGES = 12  # un PDF corto en formato no documental (afiche, tarjetas) es una pieza gráfica
+SCAN_MIN_OCR_CHARS = 1000  # una página escaneada de prosa: va por OCR (local), no por Claude
+
+
+def parse_pdf(data: bytes, vision_mode: PdfVision = "auto", title: str = "", source_type: str = "pdf") -> ParsedDocument:
+    """PDF → segmentos por página. Las páginas de texto van por pymupdf4llm (con OCR si hace
+    falta); las gráficas, según `vision_mode`, se describen con Claude (visión)."""
     import pymupdf
     import pymupdf4llm
 
-    with pymupdf.open(stream=data, filetype="pdf") as doc:
-        # El OCR solo se aplica a las páginas (o regiones) sin texto extraíble
-        pages = pymupdf4llm.to_markdown(
-            doc, page_chunks=True, ocr_function=_ocr_function(), ocr_dpi=get_settings().ocr_dpi
-        )
-        title = (doc.metadata or {}).get("title", "")
-    segments = [
-        Segment(text=p["text"].strip(), page=p["metadata"]["page_number"]) for p in pages if p["text"].strip()
-    ]
+    try:
+        doc = pymupdf.open(stream=data, filetype="pdf")
+    except Exception as exc:
+        raise ParseError(f"No se pudo abrir el PDF: {exc}") from exc
+    with doc:
+        graphic = graphic_pages(doc, vision_mode)
+        texts: dict[int, str] = {}
+        text_pages = [i for i in range(len(doc)) if i not in graphic]
+        if text_pages:
+            # El OCR solo se aplica a las páginas (o regiones) sin texto extraíble
+            for p in pymupdf4llm.to_markdown(
+                doc, pages=text_pages, page_chunks=True, ocr_function=_ocr_function(), ocr_dpi=get_settings().ocr_dpi
+            ):
+                texts[p["metadata"]["page_number"]] = p["text"].strip()
+        if graphic:
+            texts.update(_describe_pages(doc, graphic, title or (doc.metadata or {}).get("title", "")))
+        title_hint = (doc.metadata or {}).get("title", "")
+    segments = [Segment(text=texts[n], page=n) for n in sorted(texts) if texts[n]]
     if not segments:
         raise ParseError("No se pudo extraer texto del PDF, ni siquiera con OCR.")
-    return ParsedDocument(source_type="pdf", segments=segments, title_hint=title)
+    return ParsedDocument(source_type=source_type, segments=segments, title_hint=title_hint)
+
+
+def graphic_pages(doc, vision_mode: PdfVision = "auto") -> list[int]:
+    """Índices (desde 0) de las páginas que se describirán con Claude."""
+    if vision_mode == "off":
+        return []
+    if vision_mode == "all" or (len(doc) <= PIECE_MAX_PAGES and not _document_sized(doc[0].rect)):
+        return list(range(len(doc)))
+    return [i for i, page in enumerate(doc) if is_graphic_page(page) and not _is_scanned_prose(page)]
+
+
+def _is_scanned_prose(page) -> bool:
+    """Un escaneo de texto también es "solo imagen"; se distingue de un mapa o afiche porque el
+    OCR encuentra una página llena de texto (los mapas del corpus dan menos de 300 caracteres)."""
+    _ocr_function()
+    from pymupdf4llm.ocr import rapidocr_391_backend
+
+    result = rapidocr_391_backend.ENGINE(page.get_pixmap(dpi=100).tobytes("png"))
+    return sum(len(t) for t in (result.txts or ())) >= SCAN_MIN_OCR_CHARS
+
+
+def is_graphic_page(page) -> bool:
+    if len(page.get_text().strip()) >= GRAPHIC_MAX_CHARS:
+        return False
+    area = abs(page.rect) or 1
+    cover = sum(abs(r & page.rect) for img in page.get_images(full=True) for r in page.get_image_rects(img[0]))
+    return cover / area >= GRAPHIC_MIN_IMAGE_COVER or len(page.get_drawings()) >= GRAPHIC_MIN_DRAWINGS
+
+
+def _document_sized(rect) -> bool:
+    """Carta, A4 u oficio, en cualquier orientación (tolerancia de ~2 cm)."""
+    cm = sorted((rect.width / 72 * 2.54, rect.height / 72 * 2.54))
+    return 19 <= cm[0] <= 24 and 26 <= cm[1] <= 37
+
+
+def _describe_pages(doc, pages: list[int], title: str) -> dict[int, str]:
+    """Renderiza las páginas y las describe en paralelo; devuelve {número de página (desde 1): Markdown}."""
+    import pymupdf
+
+    settings = get_settings()
+    jobs = []
+    for i in pages:
+        page = doc[i]
+        zoom = vision.MAX_SIDE / max(page.rect.width, page.rect.height)
+        png = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False).tobytes("png")
+        hint = " ".join(page.get_text().split())[:1500]
+        context = f"Página {i + 1} de «{title}»." if title else f"Página {i + 1}."
+        if hint:
+            context += f" Texto extraído de la página, quizá desordenado o incompleto (úsalo para la ortografía): {hint}"
+        jobs.append((i + 1, png, context))
+    try:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            texts = list(pool.map(lambda j: vision.describe_image(j[1], j[2], settings), jobs))
+    except vision.VisionError as exc:
+        raise ParseError(f"No se pudieron describir las páginas gráficas: {exc}") from exc
+    return {n: text for (n, _, _), text in zip(jobs, texts, strict=True)}
+
+
+OFFICE_SUFFIXES = (".pptx", ".ppt", ".odp")
+OFFICE_TIMEOUT = 900  # s; hay presentaciones de 130 MB
+
+
+def office_to_pdf(data: bytes, filename: str) -> bytes:
+    """Convierte un documento de Office a PDF con LibreOffice ("imprimir a PDF")."""
+    return _soffice_convert(data, filename, "pdf")
+
+
+def _soffice_convert(data: bytes, filename: str, fmt: str) -> bytes:
+    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    if not soffice:
+        raise ParseError(f"Falta LibreOffice (soffice) para convertir {filename} a {fmt.upper()}.")
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / f"original{Path(filename).suffix.lower()}"
+        src.write_bytes(data)
+        # Perfil propio: no choca con un LibreOffice abierto por el usuario
+        cmd = [soffice, f"-env:UserInstallation=file://{tmp}/profile", "--headless",
+               "--convert-to", fmt, "--outdir", tmp, str(src)]  # fmt: skip
+        try:
+            subprocess.run(cmd, capture_output=True, timeout=OFFICE_TIMEOUT, check=True)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+            raise ParseError(f"LibreOffice no pudo convertir {filename} a {fmt.upper()}: {exc}") from exc
+        out = src.with_suffix(f".{fmt}")
+        if not out.exists():
+            raise ParseError(f"LibreOffice no produjo un {fmt.upper()} para {filename}.")
+        return out.read_bytes()
+
+
+METAFILE_SUFFIXES = (".wmf", ".emf")  # figuras vectoriales de Windows: Pillow no las abre en Linux
+
+
+def parse_presentation(data: bytes, filename: str) -> ParsedDocument:
+    """Presentación → PDF → cada diapositiva descrita con Claude (texto en orden y lo visual)."""
+    doc = parse_pdf(office_to_pdf(data, filename), "all", Path(filename).stem, source_type="pptx")
+    doc.title_hint = Path(filename).stem  # el título interno de PowerPoint suele ser de la plantilla
+    return doc
 
 
 @cache
@@ -396,8 +516,14 @@ def _docx_figures(p, document) -> list[tuple[str, bytes]]:
         rid = blip.get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed")
         part = document.part.related_parts.get(rid) if rid else None
         blob = getattr(part, "blob", b"")
+        name = Path(str(part.partname)).name if part is not None else ""
+        if name.lower().endswith(METAFILE_SUFFIXES) and blob:
+            try:
+                blob, name = _soffice_convert(blob, name, "png"), f"{Path(name).stem}.png"
+            except ParseError:
+                continue  # una figura ilegible no debe impedir ingerir el texto del documento
         if len(blob) >= MIN_FIGURE_BYTES:
-            out.append((Path(str(part.partname)).name, blob))
+            out.append((name, blob))
     return out
 
 
@@ -417,11 +543,13 @@ def _docx_figure_texts(blocks: list, filename: str) -> list[str]:
         raise ParseError(f"No se pudieron procesar las figuras del documento: {exc}") from exc
 
 
-def parse_upload(data: bytes, filename: str) -> ParsedDocument:
-    """Documentos de texto (PDF/Word/MD/TXT). Audio y video van por `parse_audio_video`."""
+def parse_upload(data: bytes, filename: str, pdf_vision: PdfVision = "auto") -> ParsedDocument:
+    """Documentos (PDF/Word/PowerPoint/MD/TXT). Audio y video van por `parse_audio_video`."""
     suffix = Path(filename).suffix.lower()
     if suffix == ".pdf":
-        return parse_pdf(data)
+        return parse_pdf(data, pdf_vision, Path(filename).stem)
+    if suffix in OFFICE_SUFFIXES:
+        return parse_presentation(data, filename)
     if suffix == ".docx":
         return parse_docx(data, filename)
     if suffix in (".md", ".txt"):

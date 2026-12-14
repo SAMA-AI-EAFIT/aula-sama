@@ -14,6 +14,9 @@ _POINT_NS = uuid.UUID("6f1d7a52-3c1e-4b8e-9d0a-5a8f2c1b7e44")
 _VOYAGE_BATCH = 64
 
 
+UPSERT_BATCH = 200  # puntos por petición: ~10 MB con vectores densos, sparse y texto
+
+
 def point_id(source_id: str, version: int, index: int) -> str:
     """ID determinista: reingestar la misma versión sobrescribe en vez de duplicar."""
     return str(uuid.uuid5(_POINT_NS, f"{source_id}:v{version}:c{index}"))
@@ -112,7 +115,7 @@ class Indexer:
                     "page_end": c.page_end,
                     "start": c.start,
                     "end": c.end,
-                    "locator": c.locator.replace("p.", "img.") if source_type == "image" else c.locator,
+                    "locator": _locator(c.locator, source_type),
                     "title": meta.title,
                     "publisher": meta.publisher,
                     "authority": meta.authority,
@@ -127,7 +130,9 @@ class Indexer:
             )
             for c, d, s in zip(chunks, dense, sparse, strict=True)
         ]
-        self.qdrant.upsert(self.collection, points=points, wait=True)
+        # Por tandas: Qdrant rechaza peticiones de más de 32 MB (un PDF de 1.400 páginas pasa de 50 MB)
+        for i in range(0, len(points), UPSERT_BATCH):
+            self.qdrant.upsert(self.collection, points=points[i : i + UPSERT_BATCH], wait=True)
         return len(points)
 
     def delete_source(self, source_id: str, keep_version: int | None = None) -> None:
@@ -157,3 +162,9 @@ class Indexer:
             limit=limit,
             with_payload=True,
         ).points
+
+
+def _locator(locator: str, source_type: str) -> str:
+    """Las páginas de un conjunto de imágenes o de una presentación se citan como tales."""
+    prefix = {"image": "img.", "pptx": "diap."}.get(source_type)
+    return locator.replace("p.", prefix) if prefix else locator
